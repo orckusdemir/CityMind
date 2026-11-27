@@ -6,6 +6,7 @@ from citymind.llm.errors import LLMConfigurationError
 from citymind.llm.parser import parse_investigation_output
 from citymind.llm.provider import LLMProvider
 from citymind.llm.schemas import InvestigationOutput
+from citymind.rag.safety import RAG_SAFETY_INSTRUCTIONS
 
 
 MAX_PROMPT_CHARS = 16000
@@ -18,7 +19,11 @@ SYSTEM_PROMPT = (
     "Identify missing information and uncertainties. "
     "Do not invent measurements or claim actions were executed. "
     "You have no authority to create alerts or execute actions. "
-    "Return exactly one JSON object without Markdown. "
+    "CITYMIND severity thresholds are prototype heuristics, "
+    "not official health limits. "
+    + RAG_SAFETY_INSTRUCTIONS
+    + " "
+    + "Return exactly one JSON object without Markdown. "
     "Follow this JSON schema:\n"
     + json.dumps(InvestigationOutput.model_json_schema())
 )

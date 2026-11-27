@@ -27,6 +27,10 @@ class CityMindInput(TypedDict, total=False):
 
 
 class CityMindState(TypedDict, total=False):
+
+    llm_status: str
+    llm_investigation: dict | None
+
     coordination_status: str
     assigned_task: str
     measurement: dict[str, Any]
@@ -211,10 +215,20 @@ def persist_memory_node(state: CityMindState) -> dict:
 # BUILD LANGGRAPH WORKFLOW
 # ============================================================
 
-def build_citymind_graph():
+def build_citymind_graph(
+    *,
+    llm_provider=None,
+    embedding_provider=None,
+    persist_directory="chroma",
+):
     """
     Build and compile the CITYMIND agent graph.
     """
+
+    if (llm_provider is None) != (embedding_provider is None):
+        raise ValueError("Both investigation providers are required")
+
+    llm_enabled = llm_provider is not None
 
     builder = StateGraph(
         CityMindState,
@@ -332,10 +346,29 @@ def build_citymind_graph():
         "memory",
     )
 
-    builder.add_edge(
-        "memory",
-        END,
-    )
+    if llm_enabled:
+        from citymind.agents.llm_fallback import (
+            run_safe_llm_investigation,
+        )
+
+        builder.add_node(
+            "llm_investigation",
+            lambda state: execute_agent(
+                "llm_investigation",
+                lambda isolated_state: run_safe_llm_investigation(
+                    isolated_state,
+                    llm_provider,
+                    embedding_provider,
+                    persist_directory,
+                ),
+                state,
+            ),
+        )
+
+        builder.add_edge("memory", "llm_investigation")
+        builder.add_edge("llm_investigation", END)
+    else:
+        builder.add_edge("memory", END)
 
     return builder.compile()
 

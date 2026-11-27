@@ -61,14 +61,14 @@ def test_registry_cannot_be_cleared():
     with pytest.raises(AttributeError):
         AGENT_CONTRACTS.clear()
 
-    assert len(AGENT_CONTRACTS) == 7
+    assert len(AGENT_CONTRACTS) == 8
 
 
 def test_registry_cannot_be_updated():
     with pytest.raises(AttributeError):
         AGENT_CONTRACTS.update({})
 
-    assert len(AGENT_CONTRACTS) == 7
+    assert len(AGENT_CONTRACTS) == 8
 
 
 @pytest.mark.parametrize(

@@ -1,5 +1,9 @@
 """CITYMIND local embedding model configuration."""
 
+from pathlib import Path
+
+from citymind.embeddings.errors import EmbeddingConfigurationError
+
 MODEL_REPOSITORY = "intfloat/multilingual-e5-small"
 MODEL_REVISION = "614241f622f53c4eeff9890bdc4f31cfecc418b3"
 
@@ -13,6 +17,7 @@ MODEL_SIZE_BYTES = 118346824
 TOKENIZER_SIZE_BYTES = 17082730
 
 EMBEDDING_DIMENSION = 384
+VOCAB_SIZE = 250002
 MAX_INPUT_TOKENS = 512
 MAX_INPUT_CHARS = 16000
 
@@ -22,9 +27,6 @@ INTER_OP_THREADS = 1
 QUERY_PREFIX = "query: "
 DOCUMENT_PREFIX = "passage: "
 
-from pathlib import Path
-
-from citymind.embeddings.errors import EmbeddingConfigurationError
 
 def resolve_model_directory(
     model_directory: str | Path | None = None,

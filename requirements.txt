@@ -12,3 +12,9 @@ google-genai==3.6.1
 httpx2==2.16.2
 
 groq==1.7.0
+
+# Local semantic embedding dependencies
+numpy==2.5.5
+onnxruntime==1.32.0
+tokenizers==0.23.3
+huggingface-hub==2.5.0

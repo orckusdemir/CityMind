@@ -4,6 +4,7 @@ import numpy as np
 import onnxruntime as ort
 
 from citymind.embeddings import config
+from citymind.embeddings.tensor_validation import validate_model_inputs
 from citymind.embeddings.errors import (
     EmbeddingInferenceError,
     EmbeddingOutputError,
@@ -15,6 +16,8 @@ def run_model_inference(
     inputs: dict[str, np.ndarray],
 ) -> np.ndarray:
     """Execute local inference and validate model output."""
+    validate_model_inputs(inputs)
+
     try:
         outputs = session.run(
             ["last_hidden_state"],

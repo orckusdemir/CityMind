@@ -7,7 +7,10 @@ from tokenizers import Tokenizer
 
 from citymind.embeddings import config
 from citymind.embeddings.errors import EmbeddingModelError
+from citymind.embeddings.inference import run_model_inference
 from citymind.embeddings.integrity import verify_model_file
+from citymind.embeddings.pooling import pool_and_normalize
+from citymind.embeddings.tokenization import prepare_model_inputs
 
 
 class ONNXEmbeddingProvider:
@@ -36,6 +39,9 @@ class ONNXEmbeddingProvider:
                 str(tokenizer_path)
             )
 
+            if self._tokenizer.get_vocab_size() != config.VOCAB_SIZE:
+                raise EmbeddingModelError("Unexpected tokenizer vocabulary size")
+
             options = ort.SessionOptions()
             options.intra_op_num_threads = config.INTRA_OP_THREADS
             options.inter_op_num_threads = config.INTER_OP_THREADS
@@ -52,10 +58,18 @@ class ONNXEmbeddingProvider:
                 "Unable to initialize local embedding model"
             ) from None
 
-        if self._session.get_providers() != ["CPUExecutionProvider"]:
-            raise EmbeddingModelError("Unexpected execution provider")
+        try:
+            if self._session.get_providers() != ["CPUExecutionProvider"]:
+                raise EmbeddingModelError("Unexpected execution provider")
 
-        self._validate_model_interface()
+            self._validate_model_interface()
+
+        except EmbeddingModelError:
+            raise
+        except Exception:
+            raise EmbeddingModelError(
+                "Unable to validate local embedding model"
+            ) from None
 
     def _validate_model_interface(self) -> None:
         """Validate the expected ONNX tensor interface."""
@@ -99,6 +113,7 @@ class ONNXEmbeddingProvider:
             f"{config.MODEL_REPOSITORY}"
             f"@{config.MODEL_REVISION}"
             f":{config.MODEL_FILENAME}"
+            ":e5-tokenization-v1"
             ":mean-pooling-l2-v1"
         )
 
@@ -106,3 +121,29 @@ class ONNXEmbeddingProvider:
     def dimension(self) -> int:
         """Return the semantic embedding dimension."""
         return config.EMBEDDING_DIMENSION
+
+    def _embed(self, text: str, *, is_query: bool) -> list[float]:
+        """Execute the local semantic embedding pipeline."""
+        inputs = prepare_model_inputs(
+            self._tokenizer,
+            text,
+            is_query=is_query,
+        )
+
+        hidden_state = run_model_inference(
+            self._session,
+            inputs,
+        )
+
+        return pool_and_normalize(
+            hidden_state,
+            inputs["attention_mask"],
+        )
+
+    def embed_query(self, text: str) -> list[float]:
+        """Generate a semantic embedding for a search query."""
+        return self._embed(text, is_query=True)
+
+    def embed_document(self, text: str) -> list[float]:
+        """Generate a semantic embedding for a document."""
+        return self._embed(text, is_query=False)

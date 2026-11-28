@@ -179,3 +179,44 @@ def test_real_coordinator_rejects_missing_measurement():
     assert result["assigned_task"] == (
         "reject_invalid_measurement"
     )
+
+
+def test_async_agent_state_isolation():
+    import asyncio
+    from citymind.agents.executor import execute_async_agent
+
+    state = {
+        "measurement": {"value": 42.0},
+        "quality_result": {},
+        "analysis": {},
+    }
+
+    async def agent(isolated_state):
+        isolated_state["measurement"]["value"] = 999
+        return {"tool_status": "skipped", "tool_result": None}
+
+    result = asyncio.run(
+        execute_async_agent("tool_investigation", agent, state)
+    )
+
+    assert state["measurement"]["value"] == 42.0
+    assert result["tool_status"] == "skipped"
+
+
+def test_async_agent_unauthorized_output():
+    import asyncio
+    from citymind.agents.executor import execute_async_agent
+
+    async def agent(state):
+        return {
+            "tool_status": "completed",
+            "tool_result": {},
+            "decision": "unauthorized_decision",
+        }
+
+    with pytest.raises(AgentContractError, match="unexpected output"):
+        asyncio.run(execute_async_agent(
+            "tool_investigation",
+            agent,
+            {"measurement": {}, "quality_result": {}, "analysis": {}},
+        ))

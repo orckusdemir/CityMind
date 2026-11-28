@@ -28,6 +28,14 @@ async def execute_selected_tool(
     if name == "no_tool":
         return None
 
+    validators = {
+        "analyze_pm25": validate_pm25_result,
+        "check_measurement_quality": validate_measurement_quality_result,
+    }
+
+    if name not in validators:
+        raise ValueError("Unsupported tool execution")
+
     arguments = bind_tool_arguments(name, state)
 
     measurement = {
@@ -44,10 +52,7 @@ async def execute_selected_tool(
         timeout=TOOL_TIMEOUT_SECONDS,
     )
 
-    if name == "analyze_pm25":
-        return validate_pm25_result(result, measurement)
-
-    return validate_measurement_quality_result(result, measurement)
+    return validators[name](result, measurement)
 
 
 async def execute_selected_tool_safely(

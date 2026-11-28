@@ -5,7 +5,7 @@ import json
 from pydantic import ValidationError
 
 from citymind.llm.errors import LLMResponseError
-from citymind.llm.schemas import InvestigationOutput
+from citymind.llm.schemas import InvestigationOutput, ToolSelectionOutput
 
 
 MAX_RESPONSE_BYTES = 65536
@@ -27,9 +27,7 @@ def _reject_nonfinite_constant(value):
     raise ValueError("Invalid JSON numeric constant")
 
 
-def parse_investigation_output(
-    response: str,
-) -> InvestigationOutput:
+def _parse_structured_output(response: str, schema):
     """Validate untrusted LLM output without executing it."""
 
     if not isinstance(response, str):
@@ -69,9 +67,17 @@ def parse_investigation_output(
         ) from None
 
     try:
-        return InvestigationOutput.model_validate(payload)
+        return schema.model_validate(payload)
 
     except ValidationError:
         raise LLMResponseError(
             "Structured response failed schema validation"
         ) from None
+
+
+def parse_investigation_output(response: str) -> InvestigationOutput:
+    return _parse_structured_output(response, InvestigationOutput)
+
+
+def parse_tool_selection_output(response: str) -> ToolSelectionOutput:
+    return _parse_structured_output(response, ToolSelectionOutput)

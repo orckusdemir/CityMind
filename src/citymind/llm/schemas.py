@@ -58,3 +58,21 @@ class InvestigationOutput(BaseModel):
         if isinstance(value, list):
             return tuple(value)
         return value
+
+
+class ToolSelectionOutput(BaseModel):
+    """Advisory tool selection without execution authority."""
+
+    model_config = ConfigDict(
+        extra="forbid",
+        strict=True,
+        frozen=True,
+    )
+
+    tool_name: Literal[
+        "analyze_pm25",
+        "check_measurement_quality",
+        "no_tool",
+    ]
+
+    reason: EvidenceText

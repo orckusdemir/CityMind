@@ -9,6 +9,7 @@ import json
 import os
 import sys
 
+from citymind.tools.validation import validate_tool_arguments
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 from citymind.mcp.errors import (
@@ -29,16 +30,26 @@ async def call_citymind_mcp_tool(
     Does not send live alerts.
     """
 
-    env = os.environ.copy()
+    arguments = validate_tool_arguments(tool_name, arguments)
 
-    existing_pythonpath = env.get("PYTHONPATH", "")
-    env["PYTHONPATH"] = os.pathsep.join(
-        part for part in [
-            os.path.abspath("src"),
-            existing_pythonpath,
-        ]
-        if part
+    allowed_env = (
+        "PATH",
+        "HOME",
+        "LANG",
+        "LC_ALL",
+        "TMPDIR",
+        "SYSTEMROOT",
+        "TEMP",
+        "TMP",
     )
+
+    env = {
+        key: os.environ[key]
+        for key in allowed_env
+        if key in os.environ
+    }
+
+    env["PYTHONPATH"] = os.path.abspath("src")
 
     server_params = StdioServerParameters(
         command=sys.executable,

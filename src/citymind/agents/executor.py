@@ -39,3 +39,21 @@ def execute_agent(
     validate_agent_outputs(agent_name, result)
 
     return result
+
+
+async def execute_async_agent(
+    agent_name: str,
+    agent_function,
+    state: dict[str, Any],
+) -> dict[str, Any]:
+    """Execute an asynchronous agent with contract validation."""
+
+    validate_agent_inputs(agent_name, state)
+
+    isolated_state = deepcopy(state)
+
+    result = await agent_function(isolated_state)
+
+    validate_agent_outputs(agent_name, result)
+
+    return result

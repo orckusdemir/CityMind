@@ -66,6 +66,18 @@ AGENT_CONTRACTS = MappingProxyType({
             "llm_investigation",
         ),
     ),
+    "tool_investigation": AgentContract(
+        name="tool_investigation",
+        required_inputs=(
+            "measurement",
+            "quality_result",
+            "analysis",
+        ),
+        expected_outputs=(
+            "tool_status",
+            "tool_result",
+        ),
+    ),
     "memory": AgentContract(
         name="memory",
         required_inputs=(

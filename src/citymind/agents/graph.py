@@ -31,6 +31,9 @@ class CityMindState(TypedDict, total=False):
     llm_status: str
     llm_investigation: dict | None
 
+    tool_status: str
+    tool_result: dict | None
+
     coordination_status: str
     assigned_task: str
     measurement: dict[str, Any]
@@ -220,6 +223,7 @@ def build_citymind_graph(
     llm_provider=None,
     embedding_provider=None,
     persist_directory="chroma",
+    enable_tools: bool = False,
 ):
     """
     Build and compile the CITYMIND agent graph.
@@ -227,6 +231,12 @@ def build_citymind_graph(
 
     if (llm_provider is None) != (embedding_provider is None):
         raise ValueError("Both investigation providers are required")
+
+    if type(enable_tools) is not bool:
+        raise ValueError("Invalid tool configuration")
+
+    if enable_tools and llm_provider is None:
+        raise ValueError("Tool selection requires an LLM provider")
 
     llm_enabled = llm_provider is not None
 
@@ -346,6 +356,26 @@ def build_citymind_graph(
         "memory",
     )
 
+    previous_node = "memory"
+
+    if enable_tools:
+        from citymind.agents.executor import execute_async_agent
+        from citymind.agents.tool_investigation import run_tool_investigation
+
+        async def tool_node(state):
+            return await execute_async_agent(
+                "tool_investigation",
+                lambda isolated_state: run_tool_investigation(
+                    isolated_state,
+                    llm_provider,
+                ),
+                state,
+            )
+
+        builder.add_node("tool_investigation", tool_node)
+        builder.add_edge("memory", "tool_investigation")
+        previous_node = "tool_investigation"
+
     if llm_enabled:
         from citymind.agents.llm_fallback import (
             run_safe_llm_investigation,
@@ -365,10 +395,10 @@ def build_citymind_graph(
             ),
         )
 
-        builder.add_edge("memory", "llm_investigation")
+        builder.add_edge(previous_node, "llm_investigation")
         builder.add_edge("llm_investigation", END)
     else:
-        builder.add_edge("memory", END)
+        builder.add_edge(previous_node, END)
 
     return builder.compile()
 

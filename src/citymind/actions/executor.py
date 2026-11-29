@@ -1,5 +1,11 @@
 """Safe execution of human-approved CITYMIND actions."""
 
+import json
+from citymind.actions.repository import _restore_proposal
+from citymind.actions.repository import _connect
+from citymind.actions.policy import validate_approval_policy
+from citymind.actions.policy import ProposalExpiredError
+from citymind.actions.policy import evaluate_action_freshness
 from pathlib import Path
 from datetime import datetime, timezone
 from contextlib import closing
@@ -59,9 +65,6 @@ def _load_execution_context(connection, proposal_id: UUID):
     return dict(proposal), _restore_approval(dict(approval))
 
 
-from citymind.actions.repository import _restore_proposal
-from citymind.actions.policy import validate_approval_policy
-from citymind.actions.policy import evaluate_action_freshness
 
 
 def _validate_execution_policy(connection, record, approval):
@@ -104,6 +107,7 @@ def _simulate_action(policy_result: dict) -> dict:
 
     return {
         **policy_result,
+        "status": ActionStatus.EXECUTED.value,
         "execution_mode": "simulation",
         "message": messages[action_type],
         "external_action_performed": False,
@@ -111,7 +115,6 @@ def _simulate_action(policy_result: dict) -> dict:
     }
 
 
-import json
 
 
 def _persist_execution_result(connection, proposal_id, result):
@@ -151,7 +154,6 @@ def _persist_execution_result(connection, proposal_id, result):
     )
 
 
-from citymind.actions.repository import _connect
 
 
 def execute_approved_action(
@@ -182,12 +184,21 @@ def execute_approved_action(
                     policy_result = _validate_execution_policy(
                         connection, record, approval,
                     )
-                except ValueError:
-                    if datetime.now(timezone.utc) < proposal.expires_at:
-                        raise
+                except ProposalExpiredError:
                     result = None
+                except ValueError:
+                    _persist_blocked_execution(connection, proposal_id)
+                    return {
+                        "status": "blocked",
+                        "live_alert_created": False,
+                        "external_action_performed": False,
+                    }
                 else:
                     result = _simulate_action(policy_result)
+                    if type(result) is not dict:
+                        raise RuntimeError("Invalid simulation result")
+                    if result.get("status") != ActionStatus.EXECUTED.value:
+                        raise RuntimeError("Invalid simulation status")
 
                 if result is None or datetime.now(timezone.utc) >= proposal.expires_at:
                     _persist_expiration(connection, proposal_id)

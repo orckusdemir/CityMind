@@ -18,6 +18,10 @@ from datetime import datetime, timezone
 from citymind.actions.schemas import ActionProposal
 
 
+class ProposalExpiredError(ValueError):
+    """The proposal approval lifetime has ended."""
+
+
 def validate_proposal_policy(proposal: ActionProposal) -> None:
     if type(proposal) is not ActionProposal:
         raise ValueError("Invalid action proposal")
@@ -31,7 +35,7 @@ def validate_proposal_policy(proposal: ActionProposal) -> None:
         raise ValueError("Proposal created in the future")
 
     if proposal.expires_at <= now:
-        raise ValueError("Proposal has expired")
+        raise ProposalExpiredError("Proposal has expired")
 
     lifetime = proposal.expires_at - proposal.created_at
 
@@ -63,7 +67,7 @@ def validate_approval_policy(
         raise ValueError("Invalid approval timestamp")
 
     if now >= proposal.expires_at:
-        raise ValueError("Approval has expired")
+        raise ProposalExpiredError("Approval has expired")
 
 
 from pathlib import Path

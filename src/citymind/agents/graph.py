@@ -45,6 +45,8 @@ class CityMindState(TypedDict, total=False):
     memory_status: str
     incident_id: int | None
     vector_status: str
+    proposal_status: str
+    action_proposal_id: str | None
 
 
 # ============================================================
@@ -224,6 +226,7 @@ def build_citymind_graph(
     embedding_provider=None,
     persist_directory="chroma",
     enable_tools: bool = False,
+    enable_actions: bool = False,
 ):
     """
     Build and compile the CITYMIND agent graph.
@@ -237,6 +240,9 @@ def build_citymind_graph(
 
     if enable_tools and llm_provider is None:
         raise ValueError("Tool selection requires an LLM provider")
+
+    if type(enable_actions) is not bool:
+        raise ValueError("Invalid action configuration")
 
     llm_enabled = llm_provider is not None
 
@@ -358,6 +364,27 @@ def build_citymind_graph(
 
     previous_node = "memory"
 
+    if enable_actions:
+        from citymind.agents.proposal_node import action_proposal_node
+
+        builder.add_node(
+            "action_proposal",
+            lambda state: execute_agent(
+                "action_proposal",
+                lambda isolated_state: action_proposal_node(
+                    isolated_state,
+                    db_path=os.getenv(
+                        "CITYMIND_DB_PATH",
+                        "data/citymind_incidents.db",
+                    ),
+                ),
+                state,
+            ),
+        )
+
+        builder.add_edge(previous_node, "action_proposal")
+        previous_node = "action_proposal"
+
     if enable_tools:
         from citymind.agents.executor import execute_async_agent
         from citymind.agents.tool_investigation import run_tool_investigation
@@ -373,7 +400,7 @@ def build_citymind_graph(
             )
 
         builder.add_node("tool_investigation", tool_node)
-        builder.add_edge("memory", "tool_investigation")
+        builder.add_edge(previous_node, "tool_investigation")
         previous_node = "tool_investigation"
 
     if llm_enabled:

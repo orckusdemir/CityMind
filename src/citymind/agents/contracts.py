@@ -78,6 +78,19 @@ AGENT_CONTRACTS = MappingProxyType({
             "tool_result",
         ),
     ),
+    "action_proposal": AgentContract(
+        name="action_proposal",
+        required_inputs=(
+            "decision",
+            "analysis",
+            "memory_status",
+            "incident_id",
+        ),
+        expected_outputs=(
+            "proposal_status",
+            "action_proposal_id",
+        ),
+    ),
     "memory": AgentContract(
         name="memory",
         required_inputs=(

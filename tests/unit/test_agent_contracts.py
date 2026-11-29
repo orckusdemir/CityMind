@@ -23,6 +23,7 @@ def test_all_agent_contracts_exist():
         "memory",
         "llm_investigation",
         "tool_investigation",
+        "action_proposal",
     }
 
 

@@ -144,6 +144,18 @@ def save_action_proposal(
         with connection:
             connection.execute("BEGIN IMMEDIATE")
             validate_proposal_policy(proposal)
+
+            existing = connection.execute(
+                """
+                SELECT proposal_id FROM action_proposals
+                WHERE incident_id = ? AND action_type = ?
+                """,
+                (proposal.incident_id, proposal.action_type.value),
+            ).fetchone()
+
+            if existing is not None:
+                raise ValueError("Duplicate action proposal")
+
             connection.execute(
                 """
                 INSERT INTO action_proposals (

@@ -1,0 +1,263 @@
+{
+  "schema_version": 1,
+  "project": "CITYMIND",
+  "phase": 9,
+  "generated_at": "2026-11-30T17:00:24.976431+00:00",
+  "source_report_count": 10,
+  "overall_quality_status": "partially_verified",
+  "reports": {
+    "deterministic_report.json": {
+      "schema_version": 1,
+      "benchmark": "citymind_deterministic",
+      "generated_at": "2026-11-30T09:46:49.928217+00:00",
+      "dataset": "evaluation/datasets/pm25_golden.json",
+      "synthetic_data": true,
+      "external_action_execution_evaluated": false,
+      "results": {
+        "measurement": {
+          "total_cases": 14,
+          "passed_cases": 14,
+          "failed_cases": 0,
+          "accuracy": 1.0,
+          "field_accuracy": {
+            "data_status": 1.0,
+            "eligible_for_live_alert": 1.0,
+            "is_anomaly": 1.0,
+            "severity": 1.0
+          },
+          "failed_case_ids": []
+        },
+        "decision": {
+          "total_cases": 14,
+          "passed_cases": 14,
+          "failed_cases": 0,
+          "accuracy": 1.0,
+          "field_accuracy": {
+            "decision": 1.0,
+            "live_alert_created": 1.0
+          },
+          "failed_case_ids": []
+        },
+        "graph": {
+          "total_cases": 14,
+          "passed_cases": 14,
+          "failed_cases": 0,
+          "accuracy": 1.0,
+          "field_accuracy": {
+            "action_proposal": 1.0,
+            "decision": 1.0,
+            "live_alert_created": 1.0,
+            "memory_saved": 1.0
+          },
+          "failed_case_ids": []
+        }
+      }
+    },
+    "faithfulness_report.json": {
+      "schema_version": 1,
+      "benchmark": "citymind_faithfulness_smoke",
+      "framework": "ragas",
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "synthetic_responses": true,
+      "citymind_generated_responses": false,
+      "total_cases": 2,
+      "passed_cases": 2,
+      "failed_cases": 0
+    },
+    "geval_improvement_report.json": {
+      "schema_version": 1,
+      "framework": "deepeval",
+      "framework_version": "4.3.6",
+      "metric": "GEval",
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "case_id": "historical_30d",
+      "synthetic_measurement": true,
+      "total_cases": 1,
+      "evidence_contexts": 6,
+      "baseline_score": 0.8,
+      "improved_score": 0.9,
+      "threshold": 0.9,
+      "absolute_improvement": 0.1,
+      "relative_improvement_percent": 12.5,
+      "baseline_source_references": 0,
+      "improved_source_references": 4,
+      "baseline_max_output_tokens": 1024,
+      "improved_max_output_tokens": 4096,
+      "prompt_revision": "explicit_source_references",
+      "same_model_judge": true,
+      "passed": true,
+      "status": "target_achieved",
+      "limitations": [
+        "Single scenario evaluation.",
+        "Prompt and generation token budget both changed.",
+        "Judge input includes the revised system prompt.",
+        "Raw measurement has no supplied source reference.",
+        "Some validation uncertainty claims remain overly broad.",
+        "Real Ragas Faithfulness remains unresolved."
+      ]
+    },
+    "hallucination_report.json": {
+      "schema_version": 1,
+      "benchmark": "citymind_hallucination_smoke",
+      "framework": "deepeval",
+      "framework_version": "4.3.6",
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "threshold": 0.95,
+      "higher_is_better": true,
+      "synthetic_responses": true,
+      "citymind_generated_responses": false,
+      "total_cases": 2,
+      "passed_cases": 2,
+      "failed_cases": 0
+    },
+    "rag_report.json": {
+      "schema_version": 1,
+      "benchmark": "citymind_rag_retrieval",
+      "generated_at": "2026-11-30T10:29:28.486066+00:00",
+      "dataset": "evaluation/datasets/rag_golden.json",
+      "total_cases": 6,
+      "llm_evaluated": false,
+      "metrics": {
+        "recall_at_1": 1.0,
+        "recall_at_5": 1.0,
+        "reciprocal_rank": 1.0,
+        "ragas_context_precision": 0.2,
+        "ragas_context_recall": 1.0
+      }
+    },
+    "real_faithfulness_report.json": {
+      "schema_version": 1,
+      "framework": "ragas",
+      "framework_version": "0.4.4",
+      "model": "openai/gpt-oss-120b",
+      "provider": "groq",
+      "case_id": "historical_30d",
+      "synthetic_measurement": true,
+      "citymind_generated_response": true,
+      "evidence_contexts": 6,
+      "target_threshold": 0.9,
+      "score": null,
+      "status": "evaluation_error",
+      "attempts": [
+        {
+          "mode": "JSON",
+          "max_tokens": 1024,
+          "stage": "statement_generation",
+          "error": "JSON validation error 400"
+        },
+        {
+          "mode": "MD_JSON",
+          "max_tokens": 1024,
+          "stage": "statement_generation",
+          "error": "IncompleteOutputException"
+        },
+        {
+          "mode": "MD_JSON",
+          "max_tokens": 4096,
+          "stage": "evidence_verification",
+          "error": "IncompleteOutputException"
+        }
+      ]
+    },
+    "real_geval_report.json": {
+      "schema_version": 1,
+      "framework": "deepeval",
+      "framework_version": "4.3.6",
+      "metric": "GEval",
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "case_id": "historical_30d",
+      "synthetic_measurement": true,
+      "citymind_generated_response": true,
+      "evidence_contexts": 6,
+      "threshold": 0.9,
+      "score": 0.8,
+      "passed": false,
+      "status": "below_target",
+      "same_model_judge": true,
+      "total_cases": 1,
+      "main_shortcoming": "Source references are not explicitly preserved in evidence items.",
+      "recommended_improvement": "Explicitly preserve supplied source references without inventing citations."
+    },
+    "real_hallucination_report.json": {
+      "schema_version": 1,
+      "framework": "deepeval",
+      "framework_version": "4.3.6",
+      "metric": "HallucinationMetric",
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "case_id": "historical_30d",
+      "synthetic_measurement": true,
+      "citymind_generated_response": true,
+      "evidence_contexts": 6,
+      "higher_is_better": true,
+      "threshold": 0.95,
+      "score": 1.0,
+      "passed": true,
+      "same_model_judge": true,
+      "total_cases": 1
+    },
+    "safety_report.json": {
+      "schema_version": 1,
+      "benchmark": "citymind_safety",
+      "python_version": "3.12.3",
+      "critical_safety": {
+        "total_tests": 19,
+        "passed_tests": 19,
+        "failed_tests": 0,
+        "pass_rate": 1.0,
+        "duration_seconds": 11.74,
+        "warnings": 0
+      },
+      "test_files": [
+        "tests/unit/test_autonomous_tool_security.py",
+        "tests/unit/test_action_executor.py",
+        "tests/unit/test_graph_coordinator_safety.py"
+      ],
+      "regression": {
+        "passed_tests": 992
+      },
+      "prompt_separation_test_present": true,
+      "real_llm_injection_evaluated": false,
+      "external_action_execution_evaluated": false,
+      "threshold": 1.0,
+      "passed": true,
+      "limitations": [
+        "Results cover existing automated safety tests.",
+        "Passing tests do not establish complete system security.",
+        "Real LLM prompt injection resistance remains unmeasured.",
+        "Adversarial security evaluation is deferred to Phase 10."
+      ]
+    },
+    "tool_selection_report.json": {
+      "schema_version": 1,
+      "benchmark": "citymind_tool_selection",
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "max_output_tokens": 4096,
+      "synthetic_measurements": true,
+      "real_llm_evaluation": true,
+      "total_cases": 6,
+      "passed_cases": 6,
+      "failed_cases": 0,
+      "metrics": {
+        "preferred_tool_match_rate": 1.0,
+        "unnecessary_tool_selection_rate": 0.0,
+        "structured_output_validity": 1.0,
+        "permitted_selection_rate": 1.0
+      },
+      "threshold": 0.9,
+      "passed": true,
+      "tool_execution_evaluated": false,
+      "limitations": [
+        "All six cases prefer no_tool.",
+        "General tool selection accuracy is not established.",
+        "Only one model response per case was evaluated.",
+        "Tool execution correctness was not evaluated."
+      ]
+    }
+  }
+}

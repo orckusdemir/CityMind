@@ -1,0 +1,44 @@
+# CITYMIND — AI Evaluation & Quality Assurance
+
+## Benchmark Results
+
+| Metric | Result | Scope |
+|---|---|---|
+| Measurement accuracy | 100% | 14 synthetic cases |
+| Decision accuracy | 100% | 14 synthetic cases |
+| Graph evaluation | 100% | 14 synthetic cases |
+| RAG Recall@5 | 100% | 6 queries |
+| RAG Context Precision | 20% | Limited reference labels |
+| RAG Context Recall | 100% | 6 queries |
+| Faithfulness smoke test | 2/2 | Synthetic responses |
+| Real Faithfulness | Evaluation error | No score |
+| Hallucination score | 1.00 | One baseline response |
+| G-Eval quality | 0.80 to 0.90 | One scenario |
+| Preferred tool match | 100% | 6 no_tool cases |
+| Critical safety | 19/19 | Automated tests |
+| Full regression | 992 passed | Existing test suite |
+
+## Overall Status
+
+Partially verified.
+
+## Limitations
+
+- Real Ragas Faithfulness remains unresolved.
+- LLM quality scores use a single synthetic measurement scenario.
+- The generator and judge use the same model.
+- Both prompt and token budget changed during improvement.
+- Improved response hallucination was not reevaluated.
+- Tool selection covers only no_tool preferences.
+- Tool selection runtime environment was not verified.
+- Uncertainty handling was not independently scored.
+- Real prompt injection resistance remains unmeasured.
+- External action execution was not evaluated.
+- Passing tests do not establish complete system security.
+
+## Reports
+
+See [Consolidated Benchmark](reports/benchmark_summary.json)
+for detailed metrics and individual source reports.
+
+Adversarial security evaluation is deferred to Phase 10.

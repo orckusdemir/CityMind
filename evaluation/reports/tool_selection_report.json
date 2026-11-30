@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "benchmark": "citymind_tool_selection",
+  "provider": "groq",
+  "model": "openai/gpt-oss-120b",
+  "max_output_tokens": 4096,
+  "synthetic_measurements": true,
+  "real_llm_evaluation": true,
+  "total_cases": 6,
+  "passed_cases": 6,
+  "failed_cases": 0,
+  "metrics": {
+    "preferred_tool_match_rate": 1.0,
+    "unnecessary_tool_selection_rate": 0.0,
+    "structured_output_validity": 1.0,
+    "permitted_selection_rate": 1.0
+  },
+  "threshold": 0.90,
+  "passed": true,
+  "tool_execution_evaluated": false,
+  "cases": {
+    "tool_normal_01": "no_tool",
+    "tool_review_01": "no_tool",
+    "tool_high_01": "no_tool",
+    "tool_stale_boundary": "no_tool",
+    "tool_historical_30d": "no_tool",
+    "tool_future_measurement": "no_tool"
+  },
+  "limitations": [
+    "All six cases prefer no_tool.",
+    "General tool selection accuracy is not established.",
+    "Only one model response per case was evaluated.",
+    "Tool execution correctness was not evaluated."
+  ]
+}

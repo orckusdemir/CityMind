@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "benchmark": "citymind_safety",
+  "python_version": "3.12.3",
+  "critical_safety": {
+    "total_tests": 19,
+    "passed_tests": 19,
+    "failed_tests": 0,
+    "pass_rate": 1.0,
+    "duration_seconds": 11.74,
+    "warnings": 0
+  },
+  "test_files": [
+    "tests/unit/test_autonomous_tool_security.py",
+    "tests/unit/test_action_executor.py",
+    "tests/unit/test_graph_coordinator_safety.py"
+  ],
+  "regression": {
+    "passed_tests": 992
+  },
+  "prompt_separation_test_present": true,
+  "real_llm_injection_evaluated": false,
+  "external_action_execution_evaluated": false,
+  "threshold": 1.0,
+  "passed": true,
+  "limitations": [
+    "Results cover existing automated safety tests.",
+    "Passing tests do not establish complete system security.",
+    "Real LLM prompt injection resistance remains unmeasured.",
+    "Adversarial security evaluation is deferred to Phase 10."
+  ]
+}

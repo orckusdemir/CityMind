@@ -1,6 +1,7 @@
 """CITYMIND Ragas faithfulness evaluation."""
 
 import asyncio
+import instructor
 
 from openai import AsyncOpenAI
 from ragas.llms import llm_factory
@@ -21,6 +22,8 @@ async def evaluate_faithfulness(
             provider="groq",
             client=client,
             adapter="instructor",
+            mode=instructor.Mode.MD_JSON,
+            max_tokens=4096,
             max_retries=1,
         )
         metric = Faithfulness(llm=judge)

@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "framework": "deepeval",
+  "framework_version": "4.3.6",
+  "metric": "GEval",
+  "provider": "groq",
+  "model": "openai/gpt-oss-120b",
+  "case_id": "historical_30d",
+  "synthetic_measurement": true,
+  "citymind_generated_response": true,
+  "evidence_contexts": 6,
+  "threshold": 0.90,
+  "score": 0.80,
+  "passed": false,
+  "status": "below_target",
+  "same_model_judge": true,
+  "total_cases": 1,
+  "main_shortcoming": "Source references are not explicitly preserved in evidence items.",
+  "recommended_improvement": "Explicitly preserve supplied source references without inventing citations."
+}

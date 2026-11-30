@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "framework": "deepeval",
+  "framework_version": "4.3.6",
+  "metric": "HallucinationMetric",
+  "provider": "groq",
+  "model": "openai/gpt-oss-120b",
+  "case_id": "historical_30d",
+  "synthetic_measurement": true,
+  "citymind_generated_response": true,
+  "evidence_contexts": 6,
+  "higher_is_better": true,
+  "threshold": 0.95,
+  "score": 1.0,
+  "passed": true,
+  "same_model_judge": true,
+  "total_cases": 1
+}

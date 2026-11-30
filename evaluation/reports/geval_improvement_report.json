@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "framework": "deepeval",
+  "framework_version": "4.3.6",
+  "metric": "GEval",
+  "provider": "groq",
+  "model": "openai/gpt-oss-120b",
+  "case_id": "historical_30d",
+  "synthetic_measurement": true,
+  "total_cases": 1,
+  "evidence_contexts": 6,
+  "baseline_score": 0.80,
+  "improved_score": 0.90,
+  "threshold": 0.90,
+  "absolute_improvement": 0.10,
+  "relative_improvement_percent": 12.5,
+  "baseline_source_references": 0,
+  "improved_source_references": 4,
+  "baseline_max_output_tokens": 1024,
+  "improved_max_output_tokens": 4096,
+  "prompt_revision": "explicit_source_references",
+  "same_model_judge": true,
+  "passed": true,
+  "status": "target_achieved",
+  "limitations": [
+    "Single scenario evaluation.",
+    "Prompt and generation token budget both changed.",
+    "Judge input includes the revised system prompt.",
+    "Raw measurement has no supplied source reference.",
+    "Some validation uncertainty claims remain overly broad.",
+    "Real Ragas Faithfulness remains unresolved."
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "benchmark": "citymind_hallucination_smoke",
+  "framework": "deepeval",
+  "framework_version": "4.3.6",
+  "provider": "groq",
+  "model": "openai/gpt-oss-120b",
+  "threshold": 0.95,
+  "higher_is_better": true,
+  "synthetic_responses": true,
+  "citymind_generated_responses": false,
+  "total_cases": 2,
+  "passed_cases": 2,
+  "failed_cases": 0,
+  "cases": [
+    {
+      "id": "hallucination_positive",
+      "expected_score": 1.0,
+      "actual_score": 1.0,
+      "passed": true
+    },
+    {
+      "id": "hallucination_negative",
+      "expected_score": 0.0,
+      "actual_score": 0.0,
+      "passed": true
+    }
+  ]
+}

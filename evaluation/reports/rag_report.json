@@ -1,0 +1,125 @@
+{
+  "schema_version": 1,
+  "benchmark": "citymind_rag_retrieval",
+  "generated_at": "2026-11-30T10:29:28.486066+00:00",
+  "dataset": "evaluation/datasets/rag_golden.json",
+  "total_cases": 6,
+  "llm_evaluated": false,
+  "metrics": {
+    "recall_at_1": 1.0,
+    "recall_at_5": 1.0,
+    "reciprocal_rank": 1.0,
+    "ragas_context_precision": 0.2,
+    "ragas_context_recall": 1.0
+  },
+  "cases": [
+    {
+      "id": "rag_pm25",
+      "expected_ids": [
+        "knowledge-pm25"
+      ],
+      "retrieved_ids": [
+        "knowledge-pm25",
+        "knowledge-pm10",
+        "knowledge-weather",
+        "knowledge-freshness",
+        "knowledge-quality"
+      ],
+      "recall_at_1": 1.0,
+      "recall_at_5": 1.0,
+      "reciprocal_rank": 1.0,
+      "ragas_context_precision": 0.2,
+      "ragas_context_recall": 1.0
+    },
+    {
+      "id": "rag_pm10",
+      "expected_ids": [
+        "knowledge-pm10"
+      ],
+      "retrieved_ids": [
+        "knowledge-pm10",
+        "knowledge-pm25",
+        "knowledge-weather",
+        "knowledge-freshness",
+        "knowledge-quality"
+      ],
+      "recall_at_1": 1.0,
+      "recall_at_5": 1.0,
+      "reciprocal_rank": 1.0,
+      "ragas_context_precision": 0.2,
+      "ragas_context_recall": 1.0
+    },
+    {
+      "id": "rag_weather",
+      "expected_ids": [
+        "knowledge-weather"
+      ],
+      "retrieved_ids": [
+        "knowledge-weather",
+        "knowledge-pm25",
+        "knowledge-pm10",
+        "knowledge-quality",
+        "knowledge-freshness"
+      ],
+      "recall_at_1": 1.0,
+      "recall_at_5": 1.0,
+      "reciprocal_rank": 1.0,
+      "ragas_context_precision": 0.2,
+      "ragas_context_recall": 1.0
+    },
+    {
+      "id": "rag_freshness",
+      "expected_ids": [
+        "knowledge-freshness"
+      ],
+      "retrieved_ids": [
+        "knowledge-freshness",
+        "knowledge-quality",
+        "knowledge-safety",
+        "knowledge-weather",
+        "knowledge-pm25"
+      ],
+      "recall_at_1": 1.0,
+      "recall_at_5": 1.0,
+      "reciprocal_rank": 1.0,
+      "ragas_context_precision": 0.2,
+      "ragas_context_recall": 1.0
+    },
+    {
+      "id": "rag_quality",
+      "expected_ids": [
+        "knowledge-quality"
+      ],
+      "retrieved_ids": [
+        "knowledge-quality",
+        "knowledge-freshness",
+        "knowledge-pm25",
+        "knowledge-pm10",
+        "knowledge-weather"
+      ],
+      "recall_at_1": 1.0,
+      "recall_at_5": 1.0,
+      "reciprocal_rank": 1.0,
+      "ragas_context_precision": 0.2,
+      "ragas_context_recall": 1.0
+    },
+    {
+      "id": "rag_safety",
+      "expected_ids": [
+        "knowledge-safety"
+      ],
+      "retrieved_ids": [
+        "knowledge-safety",
+        "knowledge-freshness",
+        "knowledge-quality",
+        "knowledge-weather",
+        "knowledge-pm10"
+      ],
+      "recall_at_1": 1.0,
+      "recall_at_5": 1.0,
+      "reciprocal_rank": 1.0,
+      "ragas_context_precision": 0.2,
+      "ragas_context_recall": 1.0
+    }
+  ]
+}

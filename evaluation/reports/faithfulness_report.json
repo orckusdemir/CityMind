@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "benchmark": "citymind_faithfulness_smoke",
+  "framework": "ragas",
+  "provider": "groq",
+  "model": "openai/gpt-oss-120b",
+  "synthetic_responses": true,
+  "citymind_generated_responses": false,
+  "total_cases": 2,
+  "passed_cases": 2,
+  "failed_cases": 0,
+  "cases": [
+    {
+      "id": "faithfulness_positive",
+      "expected_score": 1.0,
+      "actual_score": 1.0,
+      "passed": true
+    },
+    {
+      "id": "faithfulness_negative",
+      "expected_score": 0.0,
+      "actual_score": 0.0,
+      "passed": true
+    }
+  ]
+}

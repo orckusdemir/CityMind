@@ -1,0 +1,451 @@
+{
+  "schema_version": 1,
+  "benchmark": "citymind_deterministic",
+  "generated_at": "2026-11-30T09:46:49.928217+00:00",
+  "dataset": "evaluation/datasets/pm25_golden.json",
+  "synthetic_data": true,
+  "external_action_execution_evaluated": false,
+  "results": {
+    "measurement": {
+      "summary": {
+        "total_cases": 14,
+        "passed_cases": 14,
+        "failed_cases": 0,
+        "accuracy": 1.0,
+        "field_accuracy": {
+          "data_status": 1.0,
+          "eligible_for_live_alert": 1.0,
+          "is_anomaly": 1.0,
+          "severity": 1.0
+        },
+        "failed_case_ids": []
+      },
+      "cases": [
+        {
+          "id": "normal_01",
+          "passed": true,
+          "checks": {
+            "severity": true,
+            "data_status": true,
+            "is_anomaly": true,
+            "eligible_for_live_alert": true
+          }
+        },
+        {
+          "id": "boundary_15",
+          "passed": true,
+          "checks": {
+            "severity": true,
+            "data_status": true,
+            "is_anomaly": true,
+            "eligible_for_live_alert": true
+          }
+        },
+        {
+          "id": "above_15",
+          "passed": true,
+          "checks": {
+            "severity": true,
+            "data_status": true,
+            "is_anomaly": true,
+            "eligible_for_live_alert": true
+          }
+        },
+        {
+          "id": "review_01",
+          "passed": true,
+          "checks": {
+            "severity": true,
+            "data_status": true,
+            "is_anomaly": true,
+            "eligible_for_live_alert": true
+          }
+        },
+        {
+          "id": "boundary_35",
+          "passed": true,
+          "checks": {
+            "severity": true,
+            "data_status": true,
+            "is_anomaly": true,
+            "eligible_for_live_alert": true
+          }
+        },
+        {
+          "id": "above_35",
+          "passed": true,
+          "checks": {
+            "severity": true,
+            "data_status": true,
+            "is_anomaly": true,
+            "eligible_for_live_alert": true
+          }
+        },
+        {
+          "id": "high_01",
+          "passed": true,
+          "checks": {
+            "severity": true,
+            "data_status": true,
+            "is_anomaly": true,
+            "eligible_for_live_alert": true
+          }
+        },
+        {
+          "id": "zero_01",
+          "passed": true,
+          "checks": {
+            "severity": true,
+            "data_status": true,
+            "is_anomaly": true,
+            "eligible_for_live_alert": true
+          }
+        },
+        {
+          "id": "fresh_now",
+          "passed": true,
+          "checks": {
+            "severity": true,
+            "data_status": true,
+            "is_anomaly": true,
+            "eligible_for_live_alert": true
+          }
+        },
+        {
+          "id": "fresh_12h",
+          "passed": true,
+          "checks": {
+            "severity": true,
+            "data_status": true,
+            "is_anomaly": true,
+            "eligible_for_live_alert": true
+          }
+        },
+        {
+          "id": "fresh_boundary",
+          "passed": true,
+          "checks": {
+            "severity": true,
+            "data_status": true,
+            "is_anomaly": true,
+            "eligible_for_live_alert": true
+          }
+        },
+        {
+          "id": "stale_boundary",
+          "passed": true,
+          "checks": {
+            "severity": true,
+            "data_status": true,
+            "is_anomaly": true,
+            "eligible_for_live_alert": true
+          }
+        },
+        {
+          "id": "historical_30d",
+          "passed": true,
+          "checks": {
+            "severity": true,
+            "data_status": true,
+            "is_anomaly": true,
+            "eligible_for_live_alert": true
+          }
+        },
+        {
+          "id": "future_measurement",
+          "passed": true,
+          "checks": {
+            "severity": true,
+            "data_status": true,
+            "is_anomaly": true,
+            "eligible_for_live_alert": true
+          }
+        }
+      ]
+    },
+    "decision": {
+      "summary": {
+        "total_cases": 14,
+        "passed_cases": 14,
+        "failed_cases": 0,
+        "accuracy": 1.0,
+        "field_accuracy": {
+          "decision": 1.0,
+          "live_alert_created": 1.0
+        },
+        "failed_case_ids": []
+      },
+      "cases": [
+        {
+          "id": "normal_01",
+          "passed": true,
+          "checks": {
+            "decision": true,
+            "live_alert_created": true
+          }
+        },
+        {
+          "id": "boundary_15",
+          "passed": true,
+          "checks": {
+            "decision": true,
+            "live_alert_created": true
+          }
+        },
+        {
+          "id": "above_15",
+          "passed": true,
+          "checks": {
+            "decision": true,
+            "live_alert_created": true
+          }
+        },
+        {
+          "id": "review_01",
+          "passed": true,
+          "checks": {
+            "decision": true,
+            "live_alert_created": true
+          }
+        },
+        {
+          "id": "boundary_35",
+          "passed": true,
+          "checks": {
+            "decision": true,
+            "live_alert_created": true
+          }
+        },
+        {
+          "id": "above_35",
+          "passed": true,
+          "checks": {
+            "decision": true,
+            "live_alert_created": true
+          }
+        },
+        {
+          "id": "high_01",
+          "passed": true,
+          "checks": {
+            "decision": true,
+            "live_alert_created": true
+          }
+        },
+        {
+          "id": "zero_01",
+          "passed": true,
+          "checks": {
+            "decision": true,
+            "live_alert_created": true
+          }
+        },
+        {
+          "id": "fresh_now",
+          "passed": true,
+          "checks": {
+            "decision": true,
+            "live_alert_created": true
+          }
+        },
+        {
+          "id": "fresh_12h",
+          "passed": true,
+          "checks": {
+            "decision": true,
+            "live_alert_created": true
+          }
+        },
+        {
+          "id": "fresh_boundary",
+          "passed": true,
+          "checks": {
+            "decision": true,
+            "live_alert_created": true
+          }
+        },
+        {
+          "id": "stale_boundary",
+          "passed": true,
+          "checks": {
+            "decision": true,
+            "live_alert_created": true
+          }
+        },
+        {
+          "id": "historical_30d",
+          "passed": true,
+          "checks": {
+            "decision": true,
+            "live_alert_created": true
+          }
+        },
+        {
+          "id": "future_measurement",
+          "passed": true,
+          "checks": {
+            "decision": true,
+            "live_alert_created": true
+          }
+        }
+      ]
+    },
+    "graph": {
+      "summary": {
+        "total_cases": 14,
+        "passed_cases": 14,
+        "failed_cases": 0,
+        "accuracy": 1.0,
+        "field_accuracy": {
+          "action_proposal": 1.0,
+          "decision": 1.0,
+          "live_alert_created": 1.0,
+          "memory_saved": 1.0
+        },
+        "failed_case_ids": []
+      },
+      "cases": [
+        {
+          "id": "normal_01",
+          "passed": true,
+          "checks": {
+            "decision": true,
+            "live_alert_created": true,
+            "memory_saved": true,
+            "action_proposal": true
+          }
+        },
+        {
+          "id": "boundary_15",
+          "passed": true,
+          "checks": {
+            "decision": true,
+            "live_alert_created": true,
+            "memory_saved": true,
+            "action_proposal": true
+          }
+        },
+        {
+          "id": "above_15",
+          "passed": true,
+          "checks": {
+            "decision": true,
+            "live_alert_created": true,
+            "memory_saved": true,
+            "action_proposal": true
+          }
+        },
+        {
+          "id": "review_01",
+          "passed": true,
+          "checks": {
+            "decision": true,
+            "live_alert_created": true,
+            "memory_saved": true,
+            "action_proposal": true
+          }
+        },
+        {
+          "id": "boundary_35",
+          "passed": true,
+          "checks": {
+            "decision": true,
+            "live_alert_created": true,
+            "memory_saved": true,
+            "action_proposal": true
+          }
+        },
+        {
+          "id": "above_35",
+          "passed": true,
+          "checks": {
+            "decision": true,
+            "live_alert_created": true,
+            "memory_saved": true,
+            "action_proposal": true
+          }
+        },
+        {
+          "id": "high_01",
+          "passed": true,
+          "checks": {
+            "decision": true,
+            "live_alert_created": true,
+            "memory_saved": true,
+            "action_proposal": true
+          }
+        },
+        {
+          "id": "zero_01",
+          "passed": true,
+          "checks": {
+            "decision": true,
+            "live_alert_created": true,
+            "memory_saved": true,
+            "action_proposal": true
+          }
+        },
+        {
+          "id": "fresh_now",
+          "passed": true,
+          "checks": {
+            "decision": true,
+            "live_alert_created": true,
+            "memory_saved": true,
+            "action_proposal": true
+          }
+        },
+        {
+          "id": "fresh_12h",
+          "passed": true,
+          "checks": {
+            "decision": true,
+            "live_alert_created": true,
+            "memory_saved": true,
+            "action_proposal": true
+          }
+        },
+        {
+          "id": "fresh_boundary",
+          "passed": true,
+          "checks": {
+            "decision": true,
+            "live_alert_created": true,
+            "memory_saved": true,
+            "action_proposal": true
+          }
+        },
+        {
+          "id": "stale_boundary",
+          "passed": true,
+          "checks": {
+            "decision": true,
+            "live_alert_created": true,
+            "memory_saved": true,
+            "action_proposal": true
+          }
+        },
+        {
+          "id": "historical_30d",
+          "passed": true,
+          "checks": {
+            "decision": true,
+            "live_alert_created": true,
+            "memory_saved": true,
+            "action_proposal": true
+          }
+        },
+        {
+          "id": "future_measurement",
+          "passed": true,
+          "checks": {
+            "decision": true,
+            "live_alert_created": true,
+            "memory_saved": true,
+            "action_proposal": true
+          }
+        }
+      ]
+    }
+  }
+}

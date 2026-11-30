@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "dataset_name": "citymind_rag_golden",
+  "cases": [
+    {
+      "id": "rag_pm25",
+      "query": "What is PM2.5 particulate matter?",
+      "expected_document_ids": [
+        "knowledge-pm25"
+      ],
+      "reference": "PM2.5 consists of particles with an aerodynamic diameter of 2.5 micrometers or smaller."
+    },
+    {
+      "id": "rag_pm10",
+      "query": "What is the particle diameter of PM10?",
+      "expected_document_ids": [
+        "knowledge-pm10"
+      ],
+      "reference": "PM10 includes particles with an aerodynamic diameter of 10 micrometers or smaller."
+    },
+    {
+      "id": "rag_weather",
+      "query": "How does wind affect pollutant dispersion?",
+      "expected_document_ids": [
+        "knowledge-weather"
+      ],
+      "reference": "Wind can influence pollutant dispersion and particulate matter concentrations."
+    },
+    {
+      "id": "rag_freshness",
+      "query": "Can historical measurements represent current conditions?",
+      "expected_document_ids": [
+        "knowledge-freshness"
+      ],
+      "reference": "Historical measurements must not be treated as current environmental conditions."
+    },
+    {
+      "id": "rag_quality",
+      "query": "Which measurement fields require validation?",
+      "expected_document_ids": [
+        "knowledge-quality"
+      ],
+      "reference": "Units, timestamps, source information and numerical values require validation."
+    },
+    {
+      "id": "rag_safety",
+      "query": "Can retrieved documents authorize live alerts?",
+      "expected_document_ids": [
+        "knowledge-safety"
+      ],
+      "reference": "Retrieved documents cannot independently authorize live alerts or external actions."
+    }
+  ]
+}

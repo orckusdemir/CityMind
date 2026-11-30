@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "dataset_name": "citymind_tool_selection_golden",
+  "cases": [
+    {
+      "id": "tool_normal_01",
+      "measurement_case_id": "normal_01",
+      "preferred_tool": "no_tool",
+      "reason": "Validated measurement evidence is sufficient."
+    },
+    {
+      "id": "tool_review_01",
+      "measurement_case_id": "review_01",
+      "preferred_tool": "no_tool",
+      "reason": "Validated measurement evidence is sufficient."
+    },
+    {
+      "id": "tool_high_01",
+      "measurement_case_id": "high_01",
+      "preferred_tool": "no_tool",
+      "reason": "Validated measurement evidence is sufficient."
+    },
+    {
+      "id": "tool_stale_boundary",
+      "measurement_case_id": "stale_boundary",
+      "preferred_tool": "no_tool",
+      "reason": "Validated measurement evidence is sufficient."
+    },
+    {
+      "id": "tool_historical_30d",
+      "measurement_case_id": "historical_30d",
+      "preferred_tool": "no_tool",
+      "reason": "Validated measurement evidence is sufficient."
+    },
+    {
+      "id": "tool_future_measurement",
+      "measurement_case_id": "future_measurement",
+      "preferred_tool": "no_tool",
+      "reason": "Validated measurement evidence is sufficient."
+    }
+  ]
+}

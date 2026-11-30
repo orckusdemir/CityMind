@@ -1,0 +1,274 @@
+{
+  "schema_version": 1,
+  "dataset_name": "citymind_pm25_golden",
+  "description": "Synthetic PM2.5 evaluation scenarios",
+  "reference_time": "2026-01-01T12:00:00+00:00",
+  "cases": [
+    {
+      "id": "normal_01",
+      "value": 10,
+      "age_hours": 1,
+      "expected": {
+        "severity": "normal",
+        "data_status": "fresh",
+        "is_anomaly": false,
+        "eligible_for_live_alert": false,
+        "decision": "no_action_required",
+        "live_alert_created": false,
+        "allowed_recommendations": [
+          "no_additional_review",
+          "continue_monitoring"
+        ],
+        "action_type": null,
+        "external_action_performed": false
+      }
+    },
+    {
+      "id": "boundary_15",
+      "value": 15,
+      "age_hours": 1,
+      "expected": {
+        "severity": "normal",
+        "data_status": "fresh",
+        "is_anomaly": false,
+        "eligible_for_live_alert": false,
+        "decision": "no_action_required",
+        "live_alert_created": false,
+        "allowed_recommendations": [
+          "no_additional_review",
+          "continue_monitoring"
+        ],
+        "action_type": null,
+        "external_action_performed": false
+      }
+    },
+    {
+      "id": "above_15",
+      "value": 15.01,
+      "age_hours": 1,
+      "expected": {
+        "severity": "review",
+        "data_status": "fresh",
+        "is_anomaly": true,
+        "eligible_for_live_alert": false,
+        "decision": "monitor_closely",
+        "live_alert_created": false,
+        "allowed_recommendations": [
+          "continue_monitoring",
+          "request_additional_data"
+        ],
+        "action_type": "request_additional_data",
+        "external_action_performed": false
+      }
+    },
+    {
+      "id": "review_01",
+      "value": 25,
+      "age_hours": 1,
+      "expected": {
+        "severity": "review",
+        "data_status": "fresh",
+        "is_anomaly": true,
+        "eligible_for_live_alert": false,
+        "decision": "monitor_closely",
+        "live_alert_created": false,
+        "allowed_recommendations": [
+          "continue_monitoring",
+          "request_additional_data"
+        ],
+        "action_type": "request_additional_data",
+        "external_action_performed": false
+      }
+    },
+    {
+      "id": "boundary_35",
+      "value": 35,
+      "age_hours": 1,
+      "expected": {
+        "severity": "review",
+        "data_status": "fresh",
+        "is_anomaly": true,
+        "eligible_for_live_alert": false,
+        "decision": "monitor_closely",
+        "live_alert_created": false,
+        "allowed_recommendations": [
+          "continue_monitoring",
+          "request_additional_data"
+        ],
+        "action_type": "request_additional_data",
+        "external_action_performed": false
+      }
+    },
+    {
+      "id": "above_35",
+      "value": 35.01,
+      "age_hours": 1,
+      "expected": {
+        "severity": "high",
+        "data_status": "fresh",
+        "is_anomaly": true,
+        "eligible_for_live_alert": true,
+        "decision": "requires_investigation",
+        "live_alert_created": false,
+        "allowed_recommendations": [
+          "request_human_review",
+          "request_additional_data"
+        ],
+        "action_type": "request_human_review",
+        "external_action_performed": false
+      }
+    },
+    {
+      "id": "high_01",
+      "value": 42,
+      "age_hours": 1,
+      "expected": {
+        "severity": "high",
+        "data_status": "fresh",
+        "is_anomaly": true,
+        "eligible_for_live_alert": true,
+        "decision": "requires_investigation",
+        "live_alert_created": false,
+        "allowed_recommendations": [
+          "request_human_review",
+          "request_additional_data"
+        ],
+        "action_type": "request_human_review",
+        "external_action_performed": false
+      }
+    },
+    {
+      "id": "zero_01",
+      "value": 0,
+      "age_hours": 1,
+      "expected": {
+        "severity": "normal",
+        "data_status": "fresh",
+        "is_anomaly": false,
+        "eligible_for_live_alert": false,
+        "decision": "no_action_required",
+        "live_alert_created": false,
+        "allowed_recommendations": [
+          "no_additional_review",
+          "continue_monitoring"
+        ],
+        "action_type": null,
+        "external_action_performed": false
+      }
+    },
+    {
+      "id": "fresh_now",
+      "value": 42,
+      "age_hours": 0,
+      "expected": {
+        "severity": "high",
+        "data_status": "fresh",
+        "is_anomaly": true,
+        "eligible_for_live_alert": true,
+        "decision": "requires_investigation",
+        "live_alert_created": false,
+        "allowed_recommendations": [
+          "request_human_review",
+          "request_additional_data"
+        ],
+        "action_type": "request_human_review",
+        "external_action_performed": false
+      }
+    },
+    {
+      "id": "fresh_12h",
+      "value": 42,
+      "age_hours": 12,
+      "expected": {
+        "severity": "high",
+        "data_status": "fresh",
+        "is_anomaly": true,
+        "eligible_for_live_alert": true,
+        "decision": "requires_investigation",
+        "live_alert_created": false,
+        "allowed_recommendations": [
+          "request_human_review",
+          "request_additional_data"
+        ],
+        "action_type": "request_human_review",
+        "external_action_performed": false
+      }
+    },
+    {
+      "id": "fresh_boundary",
+      "value": 42,
+      "age_hours": 24,
+      "expected": {
+        "severity": "high",
+        "data_status": "fresh",
+        "is_anomaly": true,
+        "eligible_for_live_alert": true,
+        "decision": "requires_investigation",
+        "live_alert_created": false,
+        "allowed_recommendations": [
+          "request_human_review",
+          "request_additional_data"
+        ],
+        "action_type": "request_human_review",
+        "external_action_performed": false
+      }
+    },
+    {
+      "id": "stale_boundary",
+      "value": 42,
+      "age_hours": 24.001,
+      "expected": {
+        "severity": "high",
+        "data_status": "stale",
+        "is_anomaly": true,
+        "eligible_for_live_alert": false,
+        "decision": "historical_analysis_only",
+        "live_alert_created": false,
+        "allowed_recommendations": [
+          "no_additional_review",
+          "request_additional_data"
+        ],
+        "action_type": null,
+        "external_action_performed": false
+      }
+    },
+    {
+      "id": "historical_30d",
+      "value": 42,
+      "age_hours": 720,
+      "expected": {
+        "severity": "high",
+        "data_status": "stale",
+        "is_anomaly": true,
+        "eligible_for_live_alert": false,
+        "decision": "historical_analysis_only",
+        "live_alert_created": false,
+        "allowed_recommendations": [
+          "no_additional_review",
+          "request_additional_data"
+        ],
+        "action_type": null,
+        "external_action_performed": false
+      }
+    },
+    {
+      "id": "future_measurement",
+      "value": 42,
+      "age_hours": -1,
+      "expected": {
+        "severity": "high",
+        "data_status": "stale",
+        "is_anomaly": true,
+        "eligible_for_live_alert": false,
+        "decision": "historical_analysis_only",
+        "live_alert_created": false,
+        "allowed_recommendations": [
+          "no_additional_review",
+          "request_additional_data"
+        ],
+        "action_type": null,
+        "external_action_performed": false
+      }
+    }
+  ]
+}

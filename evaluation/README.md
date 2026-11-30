@@ -42,3 +42,20 @@ See [Consolidated Benchmark](reports/benchmark_summary.json)
 for detailed metrics and individual source reports.
 
 Adversarial security evaluation is deferred to Phase 10.
+
+## Isolated Ragas Environment
+
+Keep Ragas and DiskCache outside the main application environment.
+
+Setup:
+- python -m venv "$HOME/.citymind-eval/ragas"
+- "$HOME/.citymind-eval/ragas/bin/python" -m pip install --upgrade "pip>=26.2"
+- "$HOME/.citymind-eval/ragas/bin/python" -m pip install "ragas==0.4.4"
+- "$HOME/.citymind-eval/ragas/bin/python" -m pip check
+
+ID-based precision and recall were verified in this environment.
+Full RAG pipeline compatibility remains unverified.
+Real Faithfulness evaluation remains unresolved.
+
+See [Security Assessment](reports/security/README.md)
+for dependency risks and usage restrictions.

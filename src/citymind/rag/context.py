@@ -1,13 +1,20 @@
 """Build bounded, source-attributed RAG context."""
 
 import json
+from pathlib import Path
 
+from citymind.memory.incident_integrity import verify_incident_integrity
+
+from citymind.knowledge.integrity import verify_knowledge_integrity
 from citymind.memory.semantic_store import validate_retrieval_result
 
 MAX_CONTEXT_CHARS = 6000
 MAX_CONTEXT_DOCUMENTS = 5
 
-def build_rag_context(results: list[dict]) -> str:
+def build_rag_context(
+    results: list[dict],
+    db_path: str | Path | None = None,
+) -> str:
     """Serialize retrieved documents as untrusted context."""
 
     if not isinstance(results, list):
@@ -22,6 +29,14 @@ def build_rag_context(results: list[dict]) -> str:
         validate_retrieval_result(result)
 
         metadata = result["metadata"]
+
+        if metadata["source_type"] == "knowledge":
+            if not verify_knowledge_integrity(result):
+                continue
+
+        if metadata["source_type"] == "incident":
+            if db_path is None or not verify_incident_integrity(result, db_path):
+                continue
 
         entry = {
             "document_id": result["vector_id"],

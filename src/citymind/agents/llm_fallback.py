@@ -8,6 +8,7 @@ def run_safe_llm_investigation(
     llm_provider,
     embedding_provider,
     persist_directory="chroma",
+    db_path=None,
 ) -> dict:
     """Isolate advisory failures from deterministic decisions."""
 
@@ -17,6 +18,7 @@ def run_safe_llm_investigation(
             llm_provider,
             embedding_provider,
             persist_directory,
+            db_path=db_path,
         )
 
         return {

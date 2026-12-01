@@ -18,6 +18,7 @@ def run_llm_investigation(
     llm_provider: LLMProvider,
     embedding_provider: EmbeddingProvider,
     persist_directory: str | Path = "chroma",
+    db_path: str | Path | None = None,
 ) -> InvestigationOutput:
     """Generate advisory analysis without action authority."""
 
@@ -27,6 +28,7 @@ def run_llm_investigation(
         query=query,
         provider=embedding_provider,
         persist_directory=persist_directory,
+        db_path=db_path,
     )
 
     prompt = build_investigation_prompt(state, context)

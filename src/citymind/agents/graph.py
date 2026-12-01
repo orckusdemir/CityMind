@@ -417,6 +417,10 @@ def build_citymind_graph(
                     llm_provider,
                     embedding_provider,
                     persist_directory,
+                    db_path=os.getenv(
+                        "CITYMIND_DB_PATH",
+                        "data/citymind_incidents.db",
+                    ),
                 ),
                 state,
             ),

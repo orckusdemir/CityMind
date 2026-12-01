@@ -13,6 +13,7 @@ def retrieve_rag_context(
     query: str,
     provider: EmbeddingProvider,
     persist_directory: str | Path = "chroma",
+    db_path: str | Path | None = None,
 ) -> str:
     """Retrieve documents and build bounded advisory context."""
 
@@ -23,4 +24,4 @@ def retrieve_rag_context(
         limit=MAX_CONTEXT_DOCUMENTS,
     )
 
-    return build_rag_context(results)
+    return build_rag_context(results, db_path=db_path)

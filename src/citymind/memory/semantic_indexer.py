@@ -4,6 +4,7 @@ from pathlib import Path
 
 from citymind.embeddings.provider import EmbeddingProvider
 from citymind.memory.database import get_incident
+from citymind.memory.incident_document import build_incident_document
 from citymind.memory.semantic_store import save_semantic_document
 
 
@@ -23,14 +24,7 @@ def index_semantic_incident(
             "vector_id": None,
         }
 
-    document = (
-        f"Historical PM2.5 measurement: "
-        f"{incident['measurement_value']} µg/m³. "
-        f"Measured at: {incident['measured_at']}. "
-        f"Data status at analysis: {incident['data_status']}. "
-        f"Severity: {incident['severity']}. "
-        f"Decision: {incident['decision']}."
-    )
+    document = build_incident_document(incident)
 
     vector_id = save_semantic_document(
         document_id=f"incident-{incident_id}",

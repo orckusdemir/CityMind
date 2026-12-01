@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "tool": "gitleaks",
+  "version": "8.30.1",
+  "status": "passed_with_reviewed_exceptions",
+  "history_scan": {
+    "commits_scanned": 52,
+    "initial_findings": 1,
+    "remaining_findings": 0
+  },
+  "current_files_scan": {
+    "scope": "git_tracked_working_files",
+    "bytes_scanned": 526523,
+    "initial_findings": 1,
+    "remaining_findings": 0
+  },
+  "false_positive_review": {
+    "rule": "generic-api-key",
+    "file": "src/citymind/embeddings/config.py",
+    "identifier": "TOKENIZER_SHA256",
+    "historical_line": 10,
+    "current_line": 14,
+    "checksum_equality_verified": true,
+    "fingerprint_exceptions": 2
+  },
+  "environment_protection": {
+    "env_tracked": false,
+    "env_ignored": true
+  },
+  "confirmed_secret_leaks": 0,
+  "limitations": [
+    "Untracked files excluded from current scan",
+    "Fingerprint exceptions require future review",
+    "Zero findings do not guarantee absence of secrets"
+  ]
+}

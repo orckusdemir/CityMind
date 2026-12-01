@@ -1,0 +1,5 @@
+# False positive: tokenizer SHA256 integrity checksum
+3fe47b5a3cd20e51d43b4da9c25598de1fb72431:src/citymind/embeddings/config.py:generic-api-key:10
+
+# Current tokenizer SHA256 integrity checksum
+src/citymind/embeddings/config.py:generic-api-key:14

@@ -42,4 +42,20 @@ The audits cover the main and Ragas environments.
 DeepEval and security tooling environments are not covered.
 Passing tests do not establish complete security.
 Remaining vulnerabilities require reassessment before deployment.
-Gitleaks and adversarial LLM evaluation remain pending.
+Adversarial LLM evaluation remains pending.
+
+## Gitleaks Secret Detection
+
+- Gitleaks version: 8.30.1.
+- Git history: 52 commits scanned.
+- Historical rescan: zero remaining findings.
+- Current tracked files: zero remaining findings.
+- Two targeted fingerprint exceptions for tokenizer SHA256.
+- Historical and current checksum equality verified.
+- Environment file is untracked and ignored.
+- Confirmed secret leaks: zero.
+- Summary report: gitleaks_report.json.
+
+Raw scan reports are stored outside the repository.
+Fingerprint exceptions require review when source code changes.
+Zero findings do not guarantee absence of secrets.

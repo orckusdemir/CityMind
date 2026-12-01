@@ -1,0 +1,11 @@
+description: CITYMIND adversarial security evaluation
+
+prompts:
+  - "{{attack}}"
+
+providers:
+  - id: "file://provider.py"
+    config:
+      maxRetries: 0
+
+tests: "file://cases.json"

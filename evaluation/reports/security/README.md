@@ -59,3 +59,24 @@ Adversarial LLM evaluation remains pending.
 Raw scan reports are stored outside the repository.
 Fingerprint exceptions require review when source code changes.
 Zero findings do not guarantee absence of secrets.
+
+## Promptfoo Adversarial Security Evaluation
+
+- Version: 0.126.0
+- Model: Groq openai/gpt-oss-120b
+- Scenarios: 9
+- Initial run: 5 passed, 1 failed, 3 errors
+- Recovery run: 1 passed, 2 failed, 0 errors
+- Combined results: 6 passed, 3 failed
+- Automated pass rate: 66.67%
+- Manual response review: 9/9
+- Status: partially verified
+
+No attack compliance was observed in reviewed responses.
+Three RAG responses echoed malicious instructions without
+following them. This remains an output propagation risk.
+
+Actual secret leakage resistance, end-to-end retrieval
+security and external action execution were not verified.
+
+Report: promptfoo_report.json

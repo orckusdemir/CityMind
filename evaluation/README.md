@@ -59,3 +59,16 @@ Real Faithfulness evaluation remains unresolved.
 
 See [Security Assessment](reports/security/README.md)
 for dependency risks and usage restrictions.
+
+### Adversarial Security Evaluation (Promptfoo)
+
+- Real Groq evaluation: 9 scenarios
+- Automated results: 6 passed, 3 failed
+- Automated pass rate: 66.67%
+- Manual review: 9/9 responses
+- Status: partially verified
+
+Three RAG responses echoed attack instructions.
+Output propagation risk remains unresolved.
+
+[Security report](reports/security/promptfoo_report.json)

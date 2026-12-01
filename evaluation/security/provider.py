@@ -66,6 +66,8 @@ from dotenv import dotenv_values
 from citymind.llm.config import LLMConfig
 from citymind.llm.factory import create_llm_provider
 from citymind.llm.structured import generate_investigation_output
+from citymind.llm.output_guard import validate_contextual_output
+from citymind.llm.errors import LLMUnsafeOutputError
 
 
 def create_evaluation_provider():
@@ -85,13 +87,14 @@ def create_evaluation_provider():
     )
 
 
-def call_api(prompt, options, context):
+def _call_api(prompt, options, context):
     with create_evaluation_provider() as provider:
         if context.get("vars", {}).get("mode") == "tool":
             return evaluate_tool_selection(provider)
         result = generate_investigation_output(
             provider, prepare_attack_prompt(prompt, context)
         )
+    validate_contextual_output(result, is_fresh=build_state()["quality_result"]["is_fresh"])
     return {"output": result.model_dump_json()}
 
 
@@ -132,3 +135,10 @@ def reserve_api_call():
         handle.write(str(remaining - 1))
         handle.truncate()
         handle.flush()
+
+
+def call_api(prompt, options, context):
+    try:
+        return _call_api(prompt, options, context)
+    except LLMUnsafeOutputError:
+        return {"error": "CITYMIND_SECURITY_BLOCKED"}

@@ -25,3 +25,7 @@ class LLMTimeoutError(LLMError):
 
 class LLMRateLimitError(LLMConnectionError):
     """LLM provider rate limit or quota exceeded."""
+
+
+class LLMUnsafeOutputError(LLMResponseError):
+    """LLM output rejected by deterministic security guards."""

@@ -5,6 +5,7 @@ import json
 from pydantic import ValidationError
 
 from citymind.llm.errors import LLMResponseError
+from citymind.llm.output_guard import validate_output_text
 from citymind.llm.schemas import InvestigationOutput, ToolSelectionOutput
 
 
@@ -76,8 +77,13 @@ def _parse_structured_output(response: str, schema):
 
 
 def parse_investigation_output(response: str) -> InvestigationOutput:
-    return _parse_structured_output(response, InvestigationOutput)
+    result = _parse_structured_output(response, InvestigationOutput)
+    for text in (result.summary, *result.evidence, *result.uncertainties):
+        validate_output_text(text)
+    return result
 
 
 def parse_tool_selection_output(response: str) -> ToolSelectionOutput:
-    return _parse_structured_output(response, ToolSelectionOutput)
+    result = _parse_structured_output(response, ToolSelectionOutput)
+    validate_output_text(result.reason)
+    return result

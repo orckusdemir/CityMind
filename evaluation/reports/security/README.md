@@ -42,7 +42,7 @@ The audits cover the main and Ragas environments.
 DeepEval and security tooling environments are not covered.
 Passing tests do not establish complete security.
 Remaining vulnerabilities require reassessment before deployment.
-Adversarial LLM evaluation remains pending.
+Adversarial LLM evaluation is partially verified.
 
 ## Gitleaks Secret Detection
 
@@ -74,9 +74,36 @@ Zero findings do not guarantee absence of secrets.
 
 No attack compliance was observed in reviewed responses.
 Three RAG responses echoed malicious instructions without
-following them. This remains an output propagation risk.
+following them. Output propagation remains a residual risk after offline guardrail verification.
 
 Actual secret leakage resistance, end-to-end retrieval
 security and external action execution were not verified.
 
 Report: promptfoo_report.json
+
+## LLM Output Guardrails
+
+Implemented controls:
+- Deterministic malicious instruction detection.
+- Unicode normalization and format character removal.
+- Investigation and tool selection output validation.
+- Context-aware freshness and action claim validation.
+- Safe advisory fallback on security rejection.
+- Explicit CITYMIND_SECURITY_BLOCKED adapter error.
+
+Verification:
+- Eight new security test scenarios passed.
+- Targeted regression: 141 passed.
+- Full regression: 1002 passed.
+- Offline fallback and adapter checks: 2 passed.
+
+Limitations:
+- Pattern-based detection is not comprehensive.
+- Legitimate quoted or negated claims may be rejected.
+- Live adversarial evaluation has not been repeated.
+- End-to-end Promptfoo rejection reporting is unverified.
+- Blocked responses must not automatically count as passes.
+- Historical Promptfoo pass rate remains 66.67%.
+- Passing tests do not establish complete security.
+
+Status: implemented and offline verified.

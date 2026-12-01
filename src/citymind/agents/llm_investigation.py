@@ -7,6 +7,7 @@ from citymind.agents.investigation_prompt import (
 )
 from citymind.embeddings.provider import EmbeddingProvider
 from citymind.llm.provider import LLMProvider
+from citymind.llm.output_guard import validate_contextual_output
 from citymind.llm.schemas import InvestigationOutput
 from citymind.llm.structured import generate_investigation_output
 from citymind.rag.query import build_semantic_query
@@ -33,7 +34,13 @@ def run_llm_investigation(
 
     prompt = build_investigation_prompt(state, context)
 
-    return generate_investigation_output(
+    result = generate_investigation_output(
         provider=llm_provider,
         prompt=prompt,
     )
+
+    validate_contextual_output(
+        result,
+        is_fresh=state["quality_result"]["is_fresh"],
+    )
+    return result

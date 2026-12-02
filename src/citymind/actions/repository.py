@@ -1,6 +1,9 @@
 """Persistent storage for human-approved CITYMIND actions."""
 
 import sqlite3
+
+from citymind.actions.audit import record_action_event
+from citymind.audit.schemas import AuditEventType
 from contextlib import closing
 from pathlib import Path
 from datetime import datetime, timezone
@@ -196,6 +199,12 @@ def save_action_proposal(
 
 
 
+    record_action_event(
+        AuditEventType.ACTION_PROPOSED,
+        proposal.proposal_id,
+    )
+
+
 def get_action_proposal(
     proposal_id: UUID,
     db_path: str | Path = DEFAULT_DB_PATH,
@@ -377,6 +386,16 @@ def save_human_approval(
                     datetime.now(timezone.utc).isoformat(),
                 ),
             )
+
+
+    record_action_event(
+        (
+            AuditEventType.ACTION_APPROVED
+            if new_status == "approved"
+            else AuditEventType.ACTION_REJECTED
+        ),
+        approval.proposal_id,
+    )
 
 
 def get_human_approval(

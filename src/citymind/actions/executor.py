@@ -156,7 +156,7 @@ def _persist_execution_result(connection, proposal_id, result):
 
 
 
-def execute_approved_action(
+def _execute_approved_action(
     proposal_id: UUID,
     db_path: str | Path = DEFAULT_DB_PATH,
 ) -> dict:
@@ -327,3 +327,44 @@ def _persist_blocked_execution(connection, proposal_id):
             datetime.now(timezone.utc).isoformat(),
         ),
     )
+
+
+
+def execute_approved_action(
+    proposal_id: UUID,
+    db_path: str | Path = DEFAULT_DB_PATH,
+) -> dict:
+    """Execute through the existing policy and audit boundary."""
+
+    from citymind.actions.audit import record_action_event
+    from citymind.audit.schemas import AuditEventType
+
+    try:
+        result = _execute_approved_action(
+            proposal_id,
+            db_path,
+        )
+
+    except ValueError:
+        record_action_event(
+            AuditEventType.ACTION_BLOCKED,
+            proposal_id,
+            blocked=True,
+        )
+        raise
+
+    if result.get("status") == "blocked":
+        record_action_event(
+            AuditEventType.ACTION_BLOCKED,
+            proposal_id,
+            blocked=True,
+        )
+
+    elif result.get("status") == ActionStatus.EXECUTED.value:
+        record_action_event(
+            AuditEventType.ACTION_EXECUTED,
+            proposal_id,
+            simulated=True,
+        )
+
+    return result

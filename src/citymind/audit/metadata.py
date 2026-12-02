@@ -126,6 +126,20 @@ def sanitize_audit_metadata(
         if type(value) is bool:
             result[key] = value
 
+    from uuid import UUID
+
+    proposal_id = metadata.get("proposal_id")
+
+    if type(proposal_id) is str:
+        try:
+            parsed = UUID(proposal_id)
+
+            if str(parsed) == proposal_id:
+                result["proposal_id"] = proposal_id
+
+        except ValueError:
+            pass
+
     sanitized = redact_metadata(result)
 
     # These fields have already passed strict numeric

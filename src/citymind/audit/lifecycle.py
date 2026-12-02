@@ -19,13 +19,17 @@ from citymind.audit.schemas import (
     AuditOutcome,
     AuditSeverity,
 )
+from citymind.observability.integration import (
+    observe_operation,
+)
+
 from citymind.runtime.errors import (
     RuntimeLimitExceeded,
 )
 
 
 @contextmanager
-def audit_scope(
+def _audit_scope(
     component: AuditComponent,
     *,
     correlation_id: str | None = None,
@@ -140,6 +144,30 @@ def audit_scope(
             metadata=details,
         )
 
+
+@contextmanager
+def audit_scope(
+    component: AuditComponent,
+    *,
+    correlation_id: str | None = None,
+    metadata: dict | None = None,
+):
+    """Combine local audit logging and optional tracing."""
+
+    correlation_id = (
+        correlation_id or resolve_correlation_id()
+    )
+
+    with _audit_scope(
+        component,
+        correlation_id=correlation_id,
+        metadata=metadata,
+    ):
+        with observe_operation(
+            component,
+            correlation_id,
+        ):
+            yield
 
 def audited_operation(component: AuditComponent):
     """Instrument synchronous and async operations."""

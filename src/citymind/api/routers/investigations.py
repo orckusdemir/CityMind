@@ -1,3 +1,6 @@
+from fastapi import Depends
+from citymind.api.security import require_operator
+
 """Controlled agentic investigation endpoint."""
 
 import os
@@ -18,7 +21,10 @@ router = APIRouter(
 _execution_slot = BoundedSemaphore(1)
 
 
-@router.post("")
+@router.post(
+    "",
+    dependencies=[Depends(require_operator)],
+)
 def run_investigation(measurement: PM25Measurement):
 
     if os.getenv(

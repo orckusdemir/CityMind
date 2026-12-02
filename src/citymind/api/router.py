@@ -1,6 +1,8 @@
-"""Versioned CITYMIND REST API router."""
+"""Protected versioned CITYMIND REST API router."""
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
+
+from citymind.api.security import authenticate
 
 from citymind.api.routers import (
     measurements,
@@ -11,7 +13,10 @@ from citymind.api.routers import (
 )
 
 
-api_router = APIRouter(prefix="/api/v1")
+api_router = APIRouter(
+    prefix="/api/v1",
+    dependencies=[Depends(authenticate)],
+)
 
 api_router.include_router(measurements.router)
 api_router.include_router(anomalies.router)

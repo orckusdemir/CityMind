@@ -1,3 +1,6 @@
+from fastapi import Depends
+from citymind.api.security import require_operator
+
 """Deterministic PM2.5 anomaly analysis endpoints."""
 
 from datetime import datetime, timezone
@@ -21,6 +24,7 @@ router = APIRouter(
 
 @router.post(
     "/analyze",
+    dependencies=[Depends(require_operator)],
     response_model=AnomalyResponse,
 )
 def analyze_measurement(measurement: PM25Measurement):

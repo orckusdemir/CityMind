@@ -66,6 +66,7 @@ def get_incident_collection(
         metadata={
             "hnsw:space": "l2",
         },
+        embedding_function=None,
     )
 
 

@@ -1,0 +1,14 @@
+{
+  "evaluation": "Phase 10 Final Security Regression",
+  "mode": "offline",
+  "tests": 210,
+  "failures": 0,
+  "errors": 0,
+  "skipped": 0,
+  "passed": 210,
+  "status": "PASS",
+  "live_adversarial_evaluation_repeated": false,
+  "historical_promptfoo_pass_rate": 66.67,
+  "open_dependency_vulnerabilities": 4,
+  "production_release_approved": false
+}

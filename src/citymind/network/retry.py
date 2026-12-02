@@ -1,7 +1,7 @@
 """Bounded exponential backoff and retry handling."""
 
 import math
-import random
+from secrets import SystemRandom
 import time
 
 from datetime import datetime, timezone
@@ -82,7 +82,7 @@ def calculate_retry_delay(
         * (2 ** (retry_number - 1)),
     )
 
-    jitter = random.uniform(
+    jitter = SystemRandom().uniform(
         0,
         delay * policy.jitter_ratio,
     )

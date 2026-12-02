@@ -1,5 +1,7 @@
 """Controlled advisory tool selection."""
 
+from citymind.llm.budgeted_provider import runtime_generate
+
 import json
 
 from citymind.llm.schemas import ToolSelectionOutput
@@ -46,7 +48,7 @@ def select_tool(
         allow_nan=False,
     )
 
-    response = provider.generate(
+    response = runtime_generate(provider,
         prompt,
         system_prompt=TOOL_SELECTION_SYSTEM_PROMPT,
     )

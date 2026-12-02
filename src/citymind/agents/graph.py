@@ -1,3 +1,5 @@
+
+from citymind.runtime.graph import RuntimeGraph
 import os
 from typing import Any, TypedDict
 
@@ -431,7 +433,7 @@ def build_citymind_graph(
     else:
         builder.add_edge(previous_node, END)
 
-    return builder.compile()
+    return RuntimeGraph(builder.compile())
 
 
 # ============================================================

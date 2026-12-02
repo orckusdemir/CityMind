@@ -1,5 +1,8 @@
 """Secure Groq LLM provider."""
 
+from citymind.runtime.context import get_active_budget
+from citymind.runtime import RuntimeLimitExceeded
+
 import groq
 
 from citymind.llm.config import LLMConfig, validate_llm_config
@@ -33,6 +36,8 @@ class GroqProvider:
                 timeout=config.timeout_seconds,
                 max_retries=0,
             )
+        except RuntimeLimitExceeded:
+            raise
         except Exception:
             raise LLMConnectionError(
                 "Unable to initialize Groq client"
@@ -50,6 +55,8 @@ class GroqProvider:
 
         try:
             self._client.close()
+        except RuntimeLimitExceeded:
+            raise
         except Exception:
             raise LLMConnectionError(
                 "Unable to close Groq client"
@@ -116,7 +123,19 @@ class GroqProvider:
         })
 
         try:
-            response = self._client.chat.completions.create(
+            budget = get_active_budget()
+            client = self._client
+
+            if budget is not None:
+                timeout = budget.effective_timeout(
+                    self._config.timeout_seconds
+                )
+                client = self._client.with_options(
+                    timeout=timeout,
+                    max_retries=0,
+                )
+
+            response = client.chat.completions.create(
                 model=self._config.model,
                 messages=messages,
                 temperature=0.0,
@@ -140,6 +159,8 @@ class GroqProvider:
             raise LLMConnectionError(
                 "Groq API request failed"
             ) from None
+        except RuntimeLimitExceeded:
+            raise
         except Exception:
             raise LLMConnectionError(
                 "Unable to complete Groq request"
@@ -163,6 +184,8 @@ class GroqProvider:
             text = choice.message.content
 
         except LLMResponseError:
+            raise
+        except RuntimeLimitExceeded:
             raise
         except Exception:
             raise LLMResponseError(

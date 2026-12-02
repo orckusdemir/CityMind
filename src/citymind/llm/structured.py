@@ -1,5 +1,7 @@
 """Structured investigation output generation."""
 
+from citymind.llm.budgeted_provider import runtime_generate
+
 import json
 
 from citymind.llm.errors import LLMConfigurationError
@@ -51,7 +53,7 @@ def generate_investigation_output(
             "Invalid investigation prompt encoding"
         ) from None
 
-    response = provider.generate(
+    response = runtime_generate(provider,
         prompt,
         system_prompt=SYSTEM_PROMPT,
     )

@@ -5,6 +5,9 @@ Validates that MCP quality results correspond
 to the measurement being investigated.
 """
 
+import asyncio
+from citymind.runtime.context import get_active_budget
+
 from datetime import datetime, timezone
 from typing import Any
 
@@ -62,13 +65,34 @@ async def mcp_investigation_node(
             "Measurement value and timestamp are required"
         ) from exc
 
-    quality = await call_citymind_mcp_tool(
-        "check_measurement_quality",
-        {
-            "value": value,
-            "measured_at": measured_at,
-        },
-    )
+    budget = get_active_budget()
+
+    arguments = {
+        "value": value,
+        "measured_at": measured_at,
+    }
+
+    if budget is None:
+        quality = await call_citymind_mcp_tool(
+            "check_measurement_quality",
+            arguments,
+        )
+    else:
+        budget.consume_tool_call()
+
+        try:
+            quality = await asyncio.wait_for(
+                call_citymind_mcp_tool(
+                    "check_measurement_quality",
+                    arguments,
+                ),
+                timeout=budget.tool_timeout(),
+            )
+        except TimeoutError:
+            budget.ensure_active()
+            raise
+
+        budget.ensure_active()
 
     if not isinstance(quality, dict):
         raise MCPInvalidResponseError(

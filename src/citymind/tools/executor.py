@@ -1,5 +1,7 @@
 """Bounded execution of advisory CITYMIND tools."""
 
+from citymind.runtime.context import get_active_budget
+
 import asyncio
 
 from citymind.llm.schemas import ToolSelectionOutput
@@ -9,6 +11,10 @@ from citymind.tools.result_validation import (
     validate_pm25_result,
     validate_measurement_quality_result,
 )
+from citymind.runtime import (
+    RuntimeBudget,
+    RuntimeLimitExceeded,
+)
 
 
 TOOL_TIMEOUT_SECONDS = 30
@@ -17,8 +23,16 @@ TOOL_TIMEOUT_SECONDS = 30
 async def execute_selected_tool(
     selection: ToolSelectionOutput,
     state: dict,
+    *,
+    budget: RuntimeBudget | None = None,
 ) -> dict | None:
-    """Execute at most one permitted read-only tool."""
+    """Execute one permitted read-only tool."""
+
+    if budget is None:
+        budget = get_active_budget()
+
+    if budget is not None:
+        budget.ensure_active()
 
     if type(selection) is not ToolSelectionOutput:
         raise ValueError("Invalid tool selection")
@@ -30,7 +44,8 @@ async def execute_selected_tool(
 
     validators = {
         "analyze_pm25": validate_pm25_result,
-        "check_measurement_quality": validate_measurement_quality_result,
+        "check_measurement_quality":
+            validate_measurement_quality_result,
     }
 
     if name not in validators:
@@ -47,29 +62,74 @@ async def execute_selected_tool(
         },
     }
 
-    result = await asyncio.wait_for(
-        call_citymind_mcp_tool(name, arguments),
-        timeout=TOOL_TIMEOUT_SECONDS,
+    timeout = TOOL_TIMEOUT_SECONDS
+
+    if budget is not None:
+        budget.consume_tool_call()
+        timeout = budget.tool_timeout()
+
+    try:
+        result = await asyncio.wait_for(
+            call_citymind_mcp_tool(name, arguments),
+            timeout=timeout,
+        )
+
+    except TimeoutError:
+        if budget is not None:
+            budget.ensure_active()
+        raise
+
+    if budget is not None:
+        budget.ensure_active()
+
+    validated_result = validators[name](
+        result,
+        measurement,
     )
 
-    return validators[name](result, measurement)
+    if budget is not None:
+        budget.ensure_active()
+
+    return validated_result
 
 
 async def execute_selected_tool_safely(
     selection: ToolSelectionOutput,
     state: dict,
+    *,
+    budget: RuntimeBudget | None = None,
 ) -> dict:
-    """Return an advisory result or fail safely."""
+    """Return an advisory result or propagate runtime termination."""
+
+    if budget is None:
+        budget = get_active_budget()
 
     try:
-        result = await execute_selected_tool(selection, state)
+        if budget is None:
+            result = await execute_selected_tool(
+                selection,
+                state,
+            )
+        else:
+            result = await execute_selected_tool(
+                selection,
+                state,
+                budget=budget,
+            )
 
         return {
-            "tool_status": "skipped" if result is None else "completed",
+            "tool_status":
+                "skipped" if result is None else "completed",
             "tool_result": result,
         }
 
+    except RuntimeLimitExceeded:
+        raise
+
     except Exception:
+        if budget is not None:
+            budget.ensure_active()
+
         return {
             "tool_status": "unavailable",
             "tool_result": None,

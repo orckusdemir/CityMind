@@ -5,6 +5,9 @@ MCP connection failures produce a safe report.
 The original synchronous graph is unchanged.
 """
 
+from citymind.runtime.graph import RuntimeGraph
+from citymind.runtime.nodes import runtime_node
+
 from langgraph.graph import END, START, StateGraph
 
 from citymind.agents.graph import (
@@ -88,17 +91,17 @@ def mcp_failure_report_node(state):
 def build_citymind_mcp_graph():
     builder = StateGraph(CityMindState)
 
-    builder.add_node("monitoring", monitoring_node)
+    builder.add_node("monitoring", runtime_node(monitoring_node))
     builder.add_node(
         "investigation",
-        safe_mcp_investigation_node,
+        runtime_node(safe_mcp_investigation_node),
     )
-    builder.add_node("historical", historical_node)
-    builder.add_node("decision", decision_node)
-    builder.add_node("action", action_node)
+    builder.add_node("historical", runtime_node(historical_node))
+    builder.add_node("decision", runtime_node(decision_node))
+    builder.add_node("action", runtime_node(action_node))
     builder.add_node(
         "mcp_failure_report",
-        mcp_failure_report_node,
+        runtime_node(mcp_failure_report_node),
     )
 
     builder.add_edge(START, "monitoring")
@@ -120,7 +123,7 @@ def build_citymind_mcp_graph():
 
     builder.add_edge("mcp_failure_report", END)
 
-    return builder.compile()
+    return RuntimeGraph(builder.compile())
 
 
 citymind_mcp_graph = build_citymind_mcp_graph()

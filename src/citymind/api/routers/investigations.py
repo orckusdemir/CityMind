@@ -100,3 +100,70 @@ def run_investigation(measurement: PM25Measurement):
 
     finally:
         _execution_slot.release()
+
+
+# Read-only investigation history.
+
+import sqlite3
+
+from uuid import UUID
+
+from fastapi import Query
+
+from citymind.investigation.repository import (
+    get_investigation,
+    list_investigations,
+)
+
+
+@router.get("")
+def investigation_history(
+    limit: int = Query(default=20, ge=1, le=100),
+):
+
+    try:
+
+        records = list_investigations(limit=limit)
+
+        return {
+            "count": len(records),
+            "investigations": [
+                record.model_dump(mode="json")
+                for record in records
+            ],
+        }
+
+    except (sqlite3.Error, OSError, ValueError):
+
+        raise HTTPException(
+            status_code=503,
+            detail="Investigation history unavailable",
+        ) from None
+
+
+@router.get("/{investigation_id}")
+def investigation_details(
+    investigation_id: UUID,
+):
+
+    try:
+
+        record = get_investigation(
+            investigation_id
+        )
+
+    except (sqlite3.Error, OSError, ValueError):
+
+        raise HTTPException(
+            status_code=503,
+            detail="Investigation record unavailable",
+        ) from None
+
+    if record is None:
+
+        raise HTTPException(
+            status_code=404,
+            detail="Investigation not found",
+        )
+
+    return record.model_dump(mode="json")

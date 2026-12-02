@@ -1,5 +1,7 @@
 """Read-only dashboard client for CITYMIND API."""
 
+from uuid import UUID
+
 import httpx
 
 from citymind.dashboard.config import DashboardConfig
@@ -17,6 +19,7 @@ class CityMindAPIClient:
         "/api/v1/measurements",
         "/api/v1/anomalies",
         "/api/v1/incidents",
+        "/api/v1/investigations",
         "/api/v1/metrics",
         "/api/v1/evaluations",
         "/api/v1/dashboard/summary",
@@ -42,9 +45,27 @@ class CityMindAPIClient:
             and 1 <= int(incident_id) <= 2**63 - 1
         )
 
+        valid_investigation_path = False
+
+        prefix = "/api/v1/investigations/"
+
+        if path.startswith(prefix):
+
+            identifier = path.removeprefix(prefix)
+
+            try:
+                valid_investigation_path = (
+                    len(identifier) == 36
+                    and str(UUID(identifier)) == identifier
+                )
+
+            except ValueError:
+                pass
+
         if (
             path not in self.ALLOWED_ENDPOINTS
             and not valid_incident_path
+            and not valid_investigation_path
         ):
             raise DashboardAPIError(
                 "API endpoint is not permitted"
@@ -76,7 +97,7 @@ class CityMindAPIClient:
         errors = {
             401: "Dashboard authentication failed",
             403: "Dashboard permission denied",
-            404: "Incident record not found",
+            404: "Requested record not found",
             429: "API rate limit reached",
             503: "CITYMIND service unavailable",
         }
@@ -149,4 +170,26 @@ class CityMindAPIClient:
 
         return self._get(
             f"/api/v1/incidents/{incident_id}"
+        )
+
+
+    def investigations(self, limit=20):
+
+        return self._get(
+            "/api/v1/investigations",
+            {"limit": limit},
+        )
+
+    def investigation(self, investigation_id):
+
+        try:
+            identifier = str(UUID(str(investigation_id)))
+
+        except ValueError:
+            raise DashboardAPIError(
+                "Invalid investigation identifier"
+            ) from None
+
+        return self._get(
+            f"/api/v1/investigations/{identifier}"
         )

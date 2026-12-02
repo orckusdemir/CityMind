@@ -14,6 +14,7 @@ from citymind.dashboard.pages import (
     air_quality,
     anomalies,
     incidents,
+    investigations,
 )
 
 from citymind.dashboard.ui import (
@@ -62,6 +63,7 @@ with st.sidebar:
         "Air Quality": "◉  Air Quality",
         "Anomalies": "◇  Anomalies",
         "Incidents": "▤  Incidents",
+        "Investigations": "◎  Investigations",
     }
 
     for name, label in navigation.items():
@@ -100,6 +102,7 @@ pages = {
     "Air Quality": air_quality.render,
     "Anomalies": anomalies.render,
     "Incidents": incidents.render,
+    "Investigations": investigations.render,
 }
 
 pages[page](client)

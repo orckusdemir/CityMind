@@ -1,0 +1,287 @@
+"""Investigation intelligence and evidence explorer."""
+
+import pandas as pd
+import streamlit as st
+
+from citymind.dashboard.api_client import DashboardAPIError
+from citymind.dashboard.ui import empty_state
+
+
+def humanize(value):
+
+    return str(value or "Unavailable").replace(
+        "_", " "
+    ).capitalize()
+
+
+def render(client):
+
+    st.title("Investigation Intelligence")
+
+    st.caption(
+        "Understand the evidence behind "
+        "environmental decisions."
+    )
+
+    try:
+        result = client.investigations(limit=50)
+
+    except DashboardAPIError as exc:
+        st.error(str(exc))
+        return
+
+    records = result.get("investigations", [])
+
+    columns = st.columns(3)
+
+    columns[0].metric(
+        "Investigations",
+        len(records),
+    )
+
+    columns[1].metric(
+        "Evidence records",
+        sum(
+            len(item.get("evidence", []))
+            for item in records
+        ),
+    )
+
+    columns[2].metric(
+        "Access mode",
+        "Viewer",
+    )
+
+    st.caption(
+        "Counts reflect the latest returned records."
+    )
+
+    if not records:
+
+        empty_state(
+            "Awaiting investigation records",
+            "Environmental findings will appear after "
+            "a local investigation has been completed.",
+        )
+
+        st.info(
+            "Read-only workspace. "
+            "Live actions are disabled."
+        )
+
+        return
+
+    lookup = {
+        item["investigation_id"]: item
+        for item in records
+    }
+
+    selected = st.selectbox(
+        "Select investigation",
+        list(lookup),
+        format_func=lambda key: (
+            f"{key[:8].upper()} | "
+            f"{lookup[key]['measurement_value']:.1f} µg/m³ | "
+            f"{humanize(lookup[key]['status'])}"
+        ),
+    )
+
+    try:
+        record = client.investigation(selected)
+
+    except DashboardAPIError as exc:
+        st.error(str(exc))
+        return
+
+    st.caption(
+        f"Recorded: {record['recorded_at']}"
+    )
+
+    overview, evidence, decision = st.tabs([
+        "Investigation",
+        "Evidence Explorer",
+        "Decision Intelligence",
+    ])
+
+    with overview:
+
+        cards = st.columns(3)
+
+        cards[0].metric(
+            "PM2.5 (µg/m³)",
+            f"{record['measurement_value']:.1f}",
+        )
+
+        cards[1].metric(
+            "Investigation rounds",
+            record["rounds"],
+        )
+
+        cards[2].metric(
+            "Supporting evidence",
+            len(record["evidence"]),
+        )
+
+        with st.container(border=True):
+
+            st.subheader("Investigation outcome")
+
+            st.write(
+                "**Status:**",
+                humanize(record["status"]),
+            )
+
+            st.write(
+                "**Measurement origin:**",
+                humanize(record["measurement_origin"]),
+            )
+
+            st.write(
+                "**Measurement time:**",
+                record["measured_at"],
+            )
+
+            st.write(
+                "**Data freshness:**",
+                humanize(record["data_status"]),
+            )
+
+        st.subheader("Evidence collection sequence")
+
+        sources = record.get("attempted_sources", [])
+
+        if not sources:
+            st.info("No additional source attempts recorded.")
+
+        for index, source in enumerate(sources, start=1):
+
+            with st.container(border=True):
+
+                st.write(
+                    f"**Round {index:02d}** — "
+                    f"{humanize(source)}"
+                )
+
+                st.caption("Source attempt recorded")
+
+        st.caption(
+            "Ordered source attempts, not a "
+            "timestamped execution trace."
+        )
+
+    with evidence:
+
+        st.subheader("Supporting evidence")
+
+        items = record.get("evidence", [])
+
+        if not items:
+
+            empty_state(
+                "No additional evidence collected",
+                "Review the decision and remaining "
+                "information gaps.",
+            )
+
+        for item in items:
+
+            with st.container(border=True):
+
+                st.markdown(
+                    f"**{item['source']}**"
+                )
+
+                st.caption(
+                    humanize(item["kind"])
+                )
+
+                st.write(
+                    "Observed:",
+                    item["observed_at"],
+                )
+
+                values = {
+                    "Temperature (°C)":
+                        item.get("temperature_c"),
+
+                    "Humidity (%)":
+                        item.get("humidity_percent"),
+
+                    "Wind speed (km/h)":
+                        item.get("wind_speed_kmh"),
+
+                    "PM2.5 (µg/m³)":
+                        item.get("pm25_value"),
+                }
+
+                available = {
+                    key: value
+                    for key, value in values.items()
+                    if value is not None
+                }
+
+                if available:
+
+                    columns = st.columns(len(available))
+
+                    for column, (label, value) in zip(
+                        columns,
+                        available.items(),
+                    ):
+                        column.metric(
+                            label,
+                            f"{value:.1f}",
+                        )
+
+                with st.expander("Evidence identifier"):
+                    st.code(item["evidence_id"])
+
+    with decision:
+
+        st.subheader("Decision transparency")
+
+        if record["decision"] == "insufficient_evidence":
+
+            st.warning(
+                "Insufficient evidence. "
+                "A reliable conclusion cannot be established."
+            )
+
+        else:
+
+            st.info(
+                humanize(record["decision"])
+            )
+
+        st.write(
+            "**Stop reason:**",
+            humanize(record.get("stop_reason")),
+        )
+
+        st.subheader("Remaining information gaps")
+
+        gaps = record.get("remaining_gaps", [])
+
+        if gaps:
+
+            for gap in gaps:
+                st.write("•", humanize(gap))
+
+        else:
+            st.caption("No remaining gaps recorded.")
+
+        st.subheader("Safety controls")
+
+        st.write("LLM execution: Disabled for this record")
+        st.write("Live alert created: No")
+        st.write("Workspace access: Read-only")
+
+        if record["data_status"] == "stale":
+
+            st.warning(
+                "Historical measurement. "
+                "Not a current environmental alert."
+            )
+
+        with st.expander("Technical investigation record"):
+            st.json(record)

@@ -5,6 +5,10 @@ from citymind.runtime import RuntimeLimitExceeded
 
 import groq
 
+from citymind.network.transport import (
+    create_secure_groq_http_client,
+)
+
 from citymind.llm.config import LLMConfig, validate_llm_config
 from citymind.llm.errors import (
     LLMConfigurationError,
@@ -29,16 +33,27 @@ class GroqProvider:
         self._config = config
         self._closed = False
 
+        http_client = None
+
         try:
+            http_client = create_secure_groq_http_client(
+                config.timeout_seconds
+            )
+
             self._client = groq.Groq(
                 api_key=config.api_key,
                 base_url="https://api.groq.com",
                 timeout=config.timeout_seconds,
                 max_retries=0,
+                http_client=http_client,
             )
         except RuntimeLimitExceeded:
+            if http_client is not None:
+                http_client.close()
             raise
         except Exception:
+            if http_client is not None:
+                http_client.close()
             raise LLMConnectionError(
                 "Unable to initialize Groq client"
             ) from None
@@ -143,6 +158,10 @@ class GroqProvider:
                 n=1,
                 stream=False,
             )
+
+            if budget is not None:
+                budget.ensure_active()
+
         except groq.APITimeoutError:
             raise LLMTimeoutError(
                 "Groq request timed out"

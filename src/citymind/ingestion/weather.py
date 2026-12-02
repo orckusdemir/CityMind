@@ -2,7 +2,7 @@ import json
 from datetime import datetime, timezone
 from pathlib import Path
 
-import httpx
+from citymind.network.client import SecureHTTPClient
 
 from citymind.ingestion.schemas import WeatherMeasurement
 
@@ -27,7 +27,7 @@ def fetch_izmir_weather():
     }
 
     # 2. Open-Meteo API'den veri çek
-    with httpx.Client(timeout=20.0) as client:
+    with SecureHTTPClient("open_meteo", timeout=20.0) as client:
         response = client.get(API_URL, params=params)
         response.raise_for_status()
         data = response.json()

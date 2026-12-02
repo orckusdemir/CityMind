@@ -3,7 +3,7 @@ import os
 from datetime import datetime, timezone
 from pathlib import Path
 
-import httpx
+from citymind.network.client import SecureHTTPClient
 from dotenv import load_dotenv
 
 
@@ -41,7 +41,7 @@ def fetch_pm25_measurements():
     print("Fetching historical PM2.5 measurements...")
 
     # OpenAQ API isteği
-    with httpx.Client(timeout=30.0) as client:
+    with SecureHTTPClient("openaq", timeout=30.0) as client:
         response = client.get(
             url,
             headers=headers,

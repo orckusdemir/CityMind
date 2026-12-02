@@ -40,6 +40,7 @@ def test_client_initialization(config, mock_client):
             base_url="https://api.groq.com",
             timeout=config.timeout_seconds,
             max_retries=0,
+            http_client=mock_client.call_args.kwargs["http_client"],
         )
 
 

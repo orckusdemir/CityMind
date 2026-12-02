@@ -15,6 +15,7 @@ from citymind.dashboard.pages import (
     anomalies,
     incidents,
     investigations,
+    observability,
 )
 
 from citymind.dashboard.ui import (
@@ -64,6 +65,7 @@ with st.sidebar:
         "Anomalies": "◇  Anomalies",
         "Incidents": "▤  Incidents",
         "Investigations": "◎  Investigations",
+        "Observability": "◈  Observability",
     }
 
     for name, label in navigation.items():
@@ -103,6 +105,7 @@ pages = {
     "Anomalies": anomalies.render,
     "Incidents": incidents.render,
     "Investigations": investigations.render,
+    "Observability": observability.render,
 }
 
 pages[page](client)

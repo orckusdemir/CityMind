@@ -22,3 +22,10 @@ def health():
         "status": "healthy",
         "service": "citymind-api",
     }
+
+
+from citymind.api.router import api_router
+from citymind.api.routers.health import router as health_router
+
+app.include_router(health_router)
+app.include_router(api_router)

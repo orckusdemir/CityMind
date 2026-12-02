@@ -33,6 +33,8 @@ _OPERATION_TYPES = {
 def trace_operation(
     component: str,
     correlation_id: str,
+    *,
+    metadata: dict | None = None,
 ):
     """Trace an operation without capturing its payload."""
 
@@ -83,6 +85,8 @@ def trace_operation(
 
     started_at = monotonic()
     failed = False
+    error_code = None
+    outcome = "success"
 
     try:
         if component == "workflow":
@@ -96,8 +100,24 @@ def trace_operation(
             ):
                 yield observation
 
-    except BaseException:
+    except BaseException as exc:
+        from citymind.runtime.errors import RuntimeLimitExceeded
+
         failed = True
+        outcome = "failure"
+
+        if isinstance(exc, RuntimeLimitExceeded):
+            error_code = exc.code
+
+            if component == "tool":
+                outcome = "blocked"
+
+        elif isinstance(exc, TimeoutError):
+            error_code = "timeout"
+
+        else:
+            error_code = "operation_failed"
+
         raise
 
     finally:
@@ -107,15 +127,37 @@ def trace_operation(
                 int((monotonic() - started_at) * 1000),
             )
 
+            from citymind.audit.metadata import (
+                sanitize_audit_metadata,
+            )
+
+            details = dict(metadata or {})
+            details["duration_ms"] = duration_ms
+
+            if error_code is not None:
+                details["error_code"] = error_code
+
+            safe_metadata = sanitize_audit_metadata(
+                details
+            )
+
+            if (
+                not failed
+                and component == "tool"
+                and safe_metadata.get("status") == "not_required"
+            ):
+                outcome = "skipped"
+
+            safe_metadata["component"] = component
+            safe_metadata["outcome"] = outcome
+
             observation.update(
-                level="ERROR" if failed else "DEFAULT",
-                metadata={
-                    "component": component,
-                    "duration_ms": duration_ms,
-                    "outcome": (
-                        "failure" if failed else "success"
-                    ),
-                },
+                level=(
+                    "WARNING" if outcome == "blocked"
+                    else "ERROR" if failed
+                    else "DEFAULT"
+                ),
+                metadata=safe_metadata,
             )
 
         except Exception:

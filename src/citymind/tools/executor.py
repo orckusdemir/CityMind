@@ -4,7 +4,7 @@ from citymind.runtime.context import get_active_budget
 
 import asyncio
 
-from citymind.audit.lifecycle import audited_operation
+from citymind.audit.lifecycle import audit_scope
 from citymind.audit.schemas import AuditComponent
 
 from citymind.llm.schemas import ToolSelectionOutput
@@ -23,8 +23,7 @@ from citymind.runtime import (
 TOOL_TIMEOUT_SECONDS = 30
 
 
-@audited_operation(AuditComponent.TOOL)
-async def execute_selected_tool(
+async def _execute_selected_tool(
     selection: ToolSelectionOutput,
     state: dict,
     *,
@@ -96,6 +95,39 @@ async def execute_selected_tool(
 
     return validated_result
 
+
+async def execute_selected_tool(
+    selection: ToolSelectionOutput,
+    state: dict,
+    *,
+    budget: RuntimeBudget | None = None,
+) -> dict | None:
+    """Execute a tool with safe observability metadata."""
+
+    metadata = {}
+
+    if type(selection) is ToolSelectionOutput:
+        name = selection.tool_name
+
+        if type(name) is str:
+            if name in (
+                "analyze_pm25",
+                "check_measurement_quality",
+            ):
+                metadata["tool_name"] = name
+
+            elif name == "no_tool":
+                metadata["status"] = "not_required"
+
+    with audit_scope(
+        AuditComponent.TOOL,
+        metadata=metadata,
+    ):
+        return await _execute_selected_tool(
+            selection,
+            state,
+            budget=budget,
+        )
 
 async def execute_selected_tool_safely(
     selection: ToolSelectionOutput,

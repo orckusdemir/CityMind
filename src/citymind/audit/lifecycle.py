@@ -168,6 +168,7 @@ def audit_scope(
         with observe_operation(
             component,
             correlation_id,
+            metadata=metadata,
         ) as observation:
 
             if component == AuditComponent.WORKFLOW:

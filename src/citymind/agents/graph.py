@@ -1,5 +1,17 @@
 
 from citymind.runtime.graph import RuntimeGraph
+from citymind.runtime.nodes import runtime_node
+from citymind.investigation.state import InvestigationState
+from citymind.investigation.config import InvestigationLimits
+from citymind.investigation.controller import (
+    initialize_investigation,
+    investigation_step,
+    route_investigation,
+)
+from citymind.investigation.reporting import (
+    investigation_stop_node,
+    route_investigation_outcome,
+)
 import os
 from typing import Any, TypedDict
 
@@ -28,7 +40,7 @@ class CityMindInput(TypedDict, total=False):
     measurement: dict[str, Any]
 
 
-class CityMindState(TypedDict, total=False):
+class CityMindState(InvestigationState, total=False):
 
     llm_status: str
     llm_investigation: dict | None
@@ -229,6 +241,9 @@ def build_citymind_graph(
     persist_directory="chroma",
     enable_tools: bool = False,
     enable_actions: bool = False,
+    enable_replanning: bool = False,
+    investigation_limits: InvestigationLimits | None = None,
+    raw_directory="data/raw",
 ):
     """
     Build and compile the CITYMIND agent graph.
@@ -245,6 +260,15 @@ def build_citymind_graph(
 
     if type(enable_actions) is not bool:
         raise ValueError("Invalid action configuration")
+
+    if type(enable_replanning) is not bool:
+        raise ValueError("Invalid replanning configuration")
+
+    if investigation_limits is None:
+        investigation_limits = InvestigationLimits()
+
+    if type(investigation_limits) is not InvestigationLimits:
+        raise ValueError("Invalid investigation limits")
 
     llm_enabled = llm_provider is not None
 
@@ -338,14 +362,77 @@ def build_citymind_graph(
     )
 
     # Conditional routing
-    builder.add_conditional_edges(
-        "investigation",
-        route_after_investigation,
-        {
+    if enable_replanning:
+        builder.add_node(
+            "evidence_initialization",
+            runtime_node(
+                lambda state: initialize_investigation(
+                    state,
+                    limits=investigation_limits,
+                )
+            ),
+        )
+
+        builder.add_node(
+            "evidence_collection",
+            runtime_node(
+                lambda state: investigation_step(
+                    state,
+                    limits=investigation_limits,
+                    raw_directory=raw_directory,
+                )
+            ),
+        )
+
+        builder.add_node(
+            "investigation_safe_stop",
+            runtime_node(investigation_stop_node),
+        )
+
+        builder.add_edge(
+            "investigation",
+            "evidence_initialization",
+        )
+
+        def route_evidence(state):
+            if route_investigation(state) == "collect":
+                return "collect"
+
+            return route_investigation_outcome(state)
+
+        routes = {
+            "collect": "evidence_collection",
+            "safe_stop": "investigation_safe_stop",
             "historical": "historical",
             "current": "decision",
-        },
-    )
+        }
+
+        builder.add_conditional_edges(
+            "evidence_initialization",
+            route_evidence,
+            routes,
+        )
+
+        builder.add_conditional_edges(
+            "evidence_collection",
+            route_evidence,
+            routes,
+        )
+
+        builder.add_edge(
+            "investigation_safe_stop",
+            END,
+        )
+
+    else:
+        builder.add_conditional_edges(
+            "investigation",
+            route_after_investigation,
+            {
+                "historical": "historical",
+                "current": "decision",
+            },
+        )
 
     # Both paths lead to action
     builder.add_edge(

@@ -1,0 +1,56 @@
+"""Safe reporting for incomplete environmental investigations."""
+
+from copy import deepcopy
+
+
+def investigation_stop_node(state):
+    """Report unresolved evidence gaps without taking action."""
+
+    analysis = state["analysis"]
+
+    return {
+        "decision": "insufficient_evidence",
+        "report": {
+            "pollutant": analysis["pollutant"],
+            "value": analysis["value"],
+            "unit": analysis["unit"],
+            "severity": analysis["severity"],
+            "data_status": analysis["data_status"],
+            "decision": "insufficient_evidence",
+            "live_alert_created": False,
+            "message": (
+                "Additional evidence is required. "
+                "No autonomous action was authorized."
+            ),
+            "investigation": {
+                "status": state["investigation_status"],
+                "rounds": state["investigation_round"],
+                "stop_reason": state[
+                    "investigation_stop_reason"
+                ],
+                "attempted_sources": deepcopy(
+                    state["investigation_attempted_sources"]
+                ),
+                "remaining_gaps": deepcopy(
+                    state["investigation_gaps"]
+                ),
+                "evidence": deepcopy(
+                    state["investigation_evidence"]
+                ),
+            },
+        },
+    }
+
+
+def route_investigation_outcome(state):
+    """Prevent unresolved investigations from authorizing actions."""
+
+    status = state["investigation_status"]
+
+    if status not in ("sufficient", "not_required"):
+        return "safe_stop"
+
+    if state["quality_result"]["data_status"] != "fresh":
+        return "historical"
+
+    return "current"

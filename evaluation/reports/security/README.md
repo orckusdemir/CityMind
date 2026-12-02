@@ -107,3 +107,27 @@ Limitations:
 - Passing tests do not establish complete security.
 
 Status: implemented and offline verified.
+
+## Tool and Action Security Review
+
+Status: reviewed and verified within local simulation scope.
+
+Existing controls:
+- Tool allowlist and read-only authorization.
+- Strict argument binding and deterministic result validation.
+- Human approval, expiration and replay protection.
+- Atomic execution and audit persistence.
+- Proposal and audit modification guards.
+- External actions and live alerts remain disabled.
+
+Verification: 19 existing critical security tests passed in 12.12 seconds.
+
+Remaining limitations:
+- Operator identity is not authenticated.
+- SQLite guards do not protect against privileged database access.
+- Duplicate protection is scoped to incident ID and action type.
+- Rejected execution attempts are not universally audited.
+- Direct MCP client timeout and strict response limits require review.
+- Security verification does not establish production readiness.
+
+No new tests, runtime code changes or live LLM evaluations were required.

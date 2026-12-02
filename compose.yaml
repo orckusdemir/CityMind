@@ -1,0 +1,88 @@
+name: citymind
+
+services:
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+
+    image: citymind-api:local
+
+    environment:
+      CITYMIND_API_VIEWER_KEY: "${CITYMIND_API_VIEWER_KEY:?Viewer key required}"
+      CITYMIND_API_OPERATOR_KEY: "${CITYMIND_API_OPERATOR_KEY:?Operator key required}"
+
+      CITYMIND_API_INVESTIGATIONS_ENABLED: "false"
+      CITYMIND_OBSERVABILITY_ENABLED: "false"
+
+      CITYMIND_DB_PATH: "/app/data/citymind_incidents.db"
+      CITYMIND_INVESTIGATION_DB_PATH: "/app/data/citymind_investigations.db"
+
+    volumes:
+      - citymind_data:/app/data
+      - ./reports:/app/reports:ro
+      - ./evaluation:/app/evaluation:ro
+
+    networks:
+      - citymind_internal
+
+    security_opt:
+      - no-new-privileges:true
+
+    cap_drop:
+      - ALL
+
+    read_only: true
+
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=128m
+
+    pids_limit: 256
+
+    restart: unless-stopped
+
+  dashboard:
+    build:
+      context: .
+      dockerfile: Dockerfile.dashboard
+
+    image: citymind-dashboard:local
+
+    environment:
+      CITYMIND_DASHBOARD_API_URL: "http://api:8000"
+      CITYMIND_API_VIEWER_KEY: "${CITYMIND_API_VIEWER_KEY:?Viewer key required}"
+
+    ports:
+      - "127.0.0.1:8502:8501"
+
+    depends_on:
+      api:
+        condition: service_healthy
+
+    networks:
+      - citymind_internal
+
+    security_opt:
+      - no-new-privileges:true
+
+    cap_drop:
+      - ALL
+
+    read_only: true
+
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=128m
+
+    pids_limit: 128
+
+    restart: unless-stopped
+
+networks:
+  citymind_internal:
+    driver: bridge
+
+volumes:
+  citymind_data:
+    name: citymind_data
+    external: true

@@ -10,6 +10,12 @@ from citymind.observability.client import (
 )
 
 
+from citymind.observability.context import (
+    bind_observation,
+    get_active_trace_context,
+)
+
+
 _LOGGER = logging.getLogger(
     "citymind.observability.health"
 )
@@ -45,12 +51,24 @@ def trace_operation(
                 seed=canonical_id,
             )
 
+            parent = get_active_trace_context(
+                canonical_id,
+            )
+
+            trace_context = {
+                "trace_id": trace_id,
+            }
+
+            if parent is not None:
+                trace_context["trace_id"] = parent.trace_id
+                trace_context["parent_span_id"] = (
+                    parent.span_id
+                )
+
             observation = client.start_observation(
                 name=f"citymind.{component}",
                 as_type=_OPERATION_TYPES[component],
-                trace_context={
-                    "trace_id": trace_id,
-                },
+                trace_context=trace_context,
             )
 
     except Exception:
@@ -67,7 +85,16 @@ def trace_operation(
     failed = False
 
     try:
-        yield observation
+        if component == "workflow":
+            # Workflow streaming context will be bound
+            # at individual execution boundaries.
+            yield observation
+        else:
+            with bind_observation(
+                observation,
+                canonical_id,
+            ):
+                yield observation
 
     except BaseException:
         failed = True

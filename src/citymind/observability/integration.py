@@ -11,5 +11,5 @@ def observe_operation(component, correlation_id: str):
     with trace_operation(
         component=component.value,
         correlation_id=correlation_id,
-    ):
-        yield
+    ) as observation:
+        yield observation

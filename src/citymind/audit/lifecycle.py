@@ -7,6 +7,8 @@ from functools import wraps
 
 from citymind.audit.context import (
     resolve_correlation_id,
+    resolve_operation_correlation_id,
+    active_audit_correlation,
 )
 from citymind.audit.integration import (
     start_timer,
@@ -155,7 +157,7 @@ def audit_scope(
     """Combine local audit logging and optional tracing."""
 
     correlation_id = (
-        correlation_id or resolve_correlation_id()
+        correlation_id or resolve_operation_correlation_id()
     )
 
     with _audit_scope(
@@ -166,8 +168,20 @@ def audit_scope(
         with observe_operation(
             component,
             correlation_id,
-        ):
-            yield
+        ) as observation:
+
+            if component == AuditComponent.WORKFLOW:
+                yield observation
+            else:
+                token = active_audit_correlation.set(
+                    correlation_id
+                )
+
+                try:
+                    yield observation
+                finally:
+                    active_audit_correlation.reset(token)
+
 
 def audited_operation(component: AuditComponent):
     """Instrument synchronous and async operations."""

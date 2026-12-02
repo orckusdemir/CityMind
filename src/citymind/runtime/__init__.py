@@ -18,7 +18,10 @@ from citymind.runtime.errors import (
     ConsecutiveFailureLimitExceeded,
 )
 
+from citymind.runtime.budget import RuntimeBudget
+
 __all__ = [
+    "RuntimeBudget",
     "RuntimeConfigurationError",
     "RuntimeLimits",
     "load_runtime_limits",

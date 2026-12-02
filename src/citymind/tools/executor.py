@@ -4,6 +4,9 @@ from citymind.runtime.context import get_active_budget
 
 import asyncio
 
+from citymind.audit.lifecycle import audited_operation
+from citymind.audit.schemas import AuditComponent
+
 from citymind.llm.schemas import ToolSelectionOutput
 from citymind.mcp.client import call_citymind_mcp_tool
 from citymind.tools.validation import bind_tool_arguments
@@ -20,6 +23,7 @@ from citymind.runtime import (
 TOOL_TIMEOUT_SECONDS = 30
 
 
+@audited_operation(AuditComponent.TOOL)
 async def execute_selected_tool(
     selection: ToolSelectionOutput,
     state: dict,

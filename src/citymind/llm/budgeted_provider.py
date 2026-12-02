@@ -1,6 +1,9 @@
 """Workflow-scoped LLM runtime enforcement."""
 
 from citymind.llm.provider import LLMProvider
+
+from citymind.audit.instrumentation import instrument_operation
+from citymind.audit.schemas import AuditComponent
 from citymind.llm.errors import LLMConfigurationError
 from citymind.runtime import RuntimeBudget
 
@@ -114,6 +117,7 @@ class BudgetedLLMProvider:
         return response
 
 
+@instrument_operation(AuditComponent.LLM)
 def runtime_generate(
     provider: LLMProvider,
     prompt: str,

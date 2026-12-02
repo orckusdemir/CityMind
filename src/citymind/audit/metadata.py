@@ -1,0 +1,141 @@
+"""Strict allowlist for security audit metadata."""
+
+import math
+
+from types import MappingProxyType
+
+from citymind.audit.redaction import redact_metadata
+
+
+ALLOWED_VALUES = MappingProxyType({
+    "provider": frozenset({
+        "groq",
+        "mock",
+        "gemini",
+        "openaq",
+        "open_meteo",
+    }),
+
+    "method": frozenset({
+        "GET",
+        "POST",
+    }),
+
+    "tool_name": frozenset({
+        "analyze_pm25",
+        "check_measurement_quality",
+    }),
+
+    "status": frozenset({
+        "success",
+        "failure",
+        "failed",
+        "blocked",
+        "unavailable",
+        "completed",
+        "started",
+        "retry",
+        "insufficient_evidence",
+        "not_required",
+        "error",
+    }),
+
+    "error_code": frozenset({
+        "agent_step_limit_exceeded",
+        "tool_call_limit_exceeded",
+        "llm_call_limit_exceeded",
+        "runtime_deadline_exceeded",
+        "token_budget_exceeded",
+        "retry_limit_exceeded",
+        "consecutive_failure_limit_exceeded",
+        "url_policy_violation",
+        "retry_exhausted",
+        "retry_delay_exceeded",
+        "network_request_failed",
+        "rate_limit_exceeded",
+        "timeout",
+        "invalid_input",
+        "invalid_output",
+        "operation_failed",
+        "approval_required",
+        "security_violation",
+    }),
+})
+
+
+NUMERIC_LIMITS = MappingProxyType({
+    "duration_ms": 86_400_000,
+    "elapsed_ms": 86_400_000,
+    "agent_steps": 100,
+    "tool_calls": 1000,
+    "llm_calls": 1000,
+    "retries": 100,
+    "total_tokens": 10_000_000,
+    "input_tokens": 10_000_000,
+    "output_tokens": 10_000_000,
+    "attempt": 100,
+    "record_count": 100_000,
+})
+
+
+def sanitize_audit_metadata(
+    metadata: dict | None,
+) -> dict:
+    """Keep only approved fields and controlled values."""
+
+    if metadata is None:
+        return {}
+
+    if type(metadata) is not dict:
+        return {}
+
+    result = {}
+
+    for key, allowed in ALLOWED_VALUES.items():
+        value = metadata.get(key)
+
+        if type(value) is str and value in allowed:
+            result[key] = value
+
+    for key, maximum in NUMERIC_LIMITS.items():
+        value = metadata.get(key)
+
+        if (
+            type(value) in (int, float)
+            and 0 <= value <= maximum
+            and math.isfinite(value)
+        ):
+            result[key] = value
+
+    status_code = metadata.get("status_code")
+
+    if (
+        type(status_code) is int
+        and 100 <= status_code <= 599
+    ):
+        result["status_code"] = status_code
+
+    for key in (
+        "is_anomaly",
+        "approved",
+        "simulated",
+        "terminated",
+    ):
+        value = metadata.get(key)
+
+        if type(value) is bool:
+            result[key] = value
+
+    sanitized = redact_metadata(result)
+
+    # These fields have already passed strict numeric
+    # validation and contain usage counts, not secrets.
+    for key in (
+        "total_tokens",
+        "input_tokens",
+        "output_tokens",
+    ):
+        if key in result:
+            sanitized[key] = result[key]
+
+    return sanitized

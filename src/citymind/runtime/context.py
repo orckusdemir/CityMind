@@ -1,7 +1,8 @@
 """Trusted workflow runtime context."""
 
 from contextvars import ContextVar
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from uuid import uuid4
 
 from citymind.runtime.budget import RuntimeBudget
 from citymind.runtime.config import (
@@ -13,6 +14,10 @@ from citymind.runtime.config import (
 @dataclass(frozen=True, slots=True)
 class WorkflowRuntimeContext:
     budget: RuntimeBudget
+
+    correlation_id: str = field(
+        default_factory=lambda: str(uuid4())
+    )
 
 
 active_runtime: ContextVar[

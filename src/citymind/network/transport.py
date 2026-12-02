@@ -2,6 +2,9 @@
 
 import httpx
 
+from citymind.audit.instrumentation import instrument_operation
+from citymind.audit.schemas import AuditComponent
+
 from citymind.network.errors import URLPolicyViolation
 from citymind.network.rate_limiter import (
     acquire_request_slot,
@@ -23,6 +26,11 @@ class SecureGroqTransport(httpx.HTTPTransport):
             trust_env=False,
         )
 
+    @instrument_operation(
+        AuditComponent.NETWORK,
+        provider="groq",
+        method="POST",
+    )
     def handle_request(
         self,
         request: httpx.Request,

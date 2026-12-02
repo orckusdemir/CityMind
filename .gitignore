@@ -37,3 +37,6 @@ logs/
 *.db
 *.db-shm
 *.db-wal
+
+# Local security audit records
+/data/audit/

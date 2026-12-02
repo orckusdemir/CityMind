@@ -4,6 +4,15 @@ import math
 
 import httpx
 
+from citymind.audit.instrumentation import instrument_operation
+from citymind.audit.context import resolve_operation_correlation_id
+from citymind.audit.integration import record_audit_event
+from citymind.audit.schemas import (
+    AuditComponent,
+    AuditEventType,
+    AuditOutcome,
+)
+
 from citymind.network.config import (
     DEFAULT_RETRY_POLICY,
     RetryPolicy,
@@ -78,6 +87,10 @@ class SecureHTTPClient:
     def close(self):
         self._client.close()
 
+    @instrument_operation(
+        AuditComponent.NETWORK,
+        method="GET",
+    )
     def get(
         self,
         url: str,
@@ -174,6 +187,18 @@ class SecureHTTPClient:
 
             if attempt >= self._retry_policy.max_retries:
                 raise RetryExhausted()
+
+            record_audit_event(
+                AuditEventType.NETWORK_RETRY,
+                AuditComponent.NETWORK,
+                AuditOutcome.RETRY,
+                correlation_id=resolve_operation_correlation_id(),
+                metadata={
+                    "provider": self._provider,
+                    "method": "GET",
+                    "attempt": attempt + 1,
+                },
+            )
 
             wait_before_retry(
                 attempt + 1,

@@ -10,6 +10,9 @@ from citymind.runtime.context import get_active_budget
 
 import asyncio
 
+from citymind.audit.lifecycle import audited_operation
+from citymind.audit.schemas import AuditComponent
+
 from collections.abc import Callable
 from copy import deepcopy
 from typing import Any
@@ -21,6 +24,7 @@ from citymind.agents.contracts import (
 from citymind.runtime import RuntimeBudget
 
 
+@audited_operation(AuditComponent.AGENT)
 def execute_agent(
     agent_name: str,
     agent_function: Callable[
@@ -62,6 +66,7 @@ def execute_agent(
     return result
 
 
+@audited_operation(AuditComponent.AGENT)
 async def execute_async_agent(
     agent_name: str,
     agent_function,

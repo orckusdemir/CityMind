@@ -3,6 +3,9 @@
 from citymind.runtime.outcomes import record_node_outcome
 
 import asyncio
+
+from citymind.audit.lifecycle import audited_operation
+from citymind.audit.schemas import AuditComponent
 import inspect
 from functools import wraps
 
@@ -42,7 +45,9 @@ def runtime_node(function):
 
             return result
 
-        return async_wrapper
+        return audited_operation(
+            AuditComponent.AGENT
+        )(async_wrapper)
 
     @wraps(function)
     def sync_wrapper(state):
@@ -62,4 +67,6 @@ def runtime_node(function):
 
         return result
 
-    return sync_wrapper
+    return audited_operation(
+        AuditComponent.AGENT
+    )(sync_wrapper)

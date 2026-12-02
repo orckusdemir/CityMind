@@ -98,7 +98,29 @@ def instrument_operation(
             )
 
             try:
-                result = function(*args, **kwargs)
+                if component == AuditComponent.LLM:
+                    from citymind.llm.usage_context import (
+                        capture_generation_usage,
+                    )
+                    from citymind.observability.tracing import (
+                        trace_operation,
+                    )
+
+                    with capture_generation_usage() as usage:
+                        with trace_operation(
+                            component="llm",
+                            correlation_id=correlation_id,
+                            metadata=metadata,
+                        ):
+                            try:
+                                result = function(
+                                    *args, **kwargs
+                                )
+                            finally:
+                                metadata.update(usage)
+
+                else:
+                    result = function(*args, **kwargs)
 
                 metadata["duration_ms"] = elapsed_ms(
                     started_at

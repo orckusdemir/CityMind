@@ -2,6 +2,9 @@
 
 from citymind.llm.provider import LLMProvider
 
+from citymind.llm.usage import GenerationResult
+
+
 from citymind.audit.instrumentation import instrument_operation
 from citymind.audit.schemas import AuditComponent
 from citymind.llm.errors import LLMConfigurationError
@@ -99,18 +102,45 @@ class BudgetedLLMProvider:
             reservation_amount
         )
 
+        usage = None
+
         try:
             self._budget.ensure_active()
 
-            response = self._provider.generate(
-                prompt,
-                system_prompt=system_prompt,
+            from citymind.llm.groq_provider import (
+                GroqProvider,
             )
 
+            if type(self._provider) is GroqProvider:
+                result = self._provider.generate_with_usage(
+                    prompt,
+                    system_prompt=system_prompt,
+                )
+
+                if type(result) is not GenerationResult:
+                    raise LLMConfigurationError(
+                        "Invalid generation result"
+                    )
+
+                response = result.text
+                usage = result.usage
+
+            else:
+                response = self._provider.generate(
+                    prompt,
+                    system_prompt=system_prompt,
+                )
+
         finally:
-            self._budget.forfeit_tokens(
-                reservation_id
-            )
+            if usage is None:
+                self._budget.forfeit_tokens(
+                    reservation_id
+                )
+            else:
+                self._budget.settle_tokens(
+                    reservation_id,
+                    usage.total_tokens,
+                )
 
         self._budget.ensure_active()
 

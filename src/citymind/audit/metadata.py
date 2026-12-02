@@ -16,6 +16,10 @@ ALLOWED_VALUES = MappingProxyType({
         "open_meteo",
     }),
 
+    "model": frozenset({
+        "openai/gpt-oss-120b",
+    }),
+
     "method": frozenset({
         "GET",
         "POST",
@@ -64,6 +68,7 @@ ALLOWED_VALUES = MappingProxyType({
 
 
 NUMERIC_LIMITS = MappingProxyType({
+    "estimated_cost_usd": 100.0,
     "duration_ms": 86_400_000,
     "elapsed_ms": 86_400_000,
     "agent_steps": 100,

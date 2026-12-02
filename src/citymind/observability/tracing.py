@@ -102,6 +102,10 @@ def trace_operation(
 
     except BaseException as exc:
         from citymind.runtime.errors import RuntimeLimitExceeded
+        from citymind.llm.errors import (
+            LLMTimeoutError,
+            LLMRateLimitError,
+        )
 
         failed = True
         outcome = "failure"
@@ -112,8 +116,13 @@ def trace_operation(
             if component == "tool":
                 outcome = "blocked"
 
-        elif isinstance(exc, TimeoutError):
+        elif isinstance(
+            exc, (TimeoutError, LLMTimeoutError)
+        ):
             error_code = "timeout"
+
+        elif isinstance(exc, LLMRateLimitError):
+            error_code = "rate_limit_exceeded"
 
         else:
             error_code = "operation_failed"
@@ -151,6 +160,40 @@ def trace_operation(
             safe_metadata["component"] = component
             safe_metadata["outcome"] = outcome
 
+            generation_fields = {}
+
+            if component == "llm":
+                model = safe_metadata.get("model")
+
+                if model is not None:
+                    generation_fields["model"] = model
+
+                token_fields = {
+                    "input": "input_tokens",
+                    "output": "output_tokens",
+                    "total": "total_tokens",
+                }
+
+                usage_details = {
+                    target: safe_metadata[key]
+                    for target, key in token_fields.items()
+                    if type(safe_metadata.get(key)) is int
+                }
+
+                if len(usage_details) == 3:
+                    generation_fields["usage_details"] = (
+                        usage_details
+                    )
+
+                cost = safe_metadata.get(
+                    "estimated_cost_usd"
+                )
+
+                if type(cost) in (int, float):
+                    generation_fields["cost_details"] = {
+                        "total": cost,
+                    }
+
             observation.update(
                 level=(
                     "WARNING" if outcome == "blocked"
@@ -158,6 +201,7 @@ def trace_operation(
                     else "DEFAULT"
                 ),
                 metadata=safe_metadata,
+                **generation_fields,
             )
 
         except Exception:

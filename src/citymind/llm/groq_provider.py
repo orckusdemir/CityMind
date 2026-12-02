@@ -5,6 +5,11 @@ from citymind.runtime import RuntimeLimitExceeded
 
 import groq
 
+from citymind.llm.usage import (
+    GenerationResult,
+    TokenUsage,
+)
+
 from citymind.network.transport import (
     create_secure_groq_http_client,
 )
@@ -100,6 +105,18 @@ class GroqProvider:
         *,
         system_prompt: str | None = None,
     ) -> str:
+        return self.generate_with_usage(
+            prompt,
+            system_prompt=system_prompt,
+        ).text
+
+    def generate_with_usage(
+        self,
+        prompt: str,
+        *,
+        system_prompt: str | None = None,
+    ) -> GenerationResult:
+        """Generate text with validated provider usage."""
         from citymind.llm.errors import (
             LLMResponseError,
             LLMTimeoutError,
@@ -216,4 +233,34 @@ class GroqProvider:
                 "Groq returned an empty response"
             )
 
-        return text.strip()
+        usage = None
+
+        try:
+            reported = response.usage
+
+            if reported is not None:
+                usage = TokenUsage(
+                    input_tokens=reported.prompt_tokens,
+                    output_tokens=reported.completion_tokens,
+                    total_tokens=reported.total_tokens,
+                )
+
+        except (AttributeError, TypeError, ValueError):
+            # Unknown or invalid usage must not be
+            # interpreted as zero token consumption.
+            usage = None
+
+        from citymind.llm.usage_context import (
+            record_generation_usage,
+        )
+
+        record_generation_usage(
+            provider="groq",
+            model=self._config.model,
+            usage=usage,
+        )
+
+        return GenerationResult(
+            text=text.strip(),
+            usage=usage,
+        )

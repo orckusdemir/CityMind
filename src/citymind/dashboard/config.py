@@ -32,6 +32,7 @@ def load_dashboard_config() -> DashboardConfig:
         "http://127.0.0.1:8000",
         "http://localhost:8000",
         "http://api:8000",
+        "https://ca-citymind-api.gentlegrass-6b78d643.francecentral.azurecontainerapps.io",
     }
 
     if api_url not in allowed_urls:

@@ -17,6 +17,7 @@ services:
       CITYMIND_OBSERVABILITY_ENABLED: "false"
 
       CITYMIND_DB_PATH: "/app/data/citymind_incidents.db"
+      CITYMIND_CHROMA_PATH: "/app/data/chroma"
       CITYMIND_INVESTIGATION_DB_PATH: "/app/data/citymind_investigations.db"
 
     volumes:
@@ -62,6 +63,7 @@ services:
 
     networks:
       - citymind_internal
+      - citymind_frontend
 
     security_opt:
       - no-new-privileges:true
@@ -80,6 +82,10 @@ services:
 
 networks:
   citymind_internal:
+    driver: bridge
+    internal: true
+
+  citymind_frontend:
     driver: bridge
 
 volumes:

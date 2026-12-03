@@ -2,6 +2,8 @@
 
 import streamlit as st
 
+from citymind.dashboard.auth import is_authorized
+
 from citymind.dashboard.config import load_dashboard_config
 
 from citymind.dashboard.api_client import (
@@ -9,7 +11,7 @@ from citymind.dashboard.api_client import (
     DashboardAPIError,
 )
 
-from citymind.dashboard.pages import (
+from citymind.dashboard.views import (
     overview,
     air_quality,
     anomalies,
@@ -30,6 +32,10 @@ st.set_page_config(
     layout="wide",
     initial_sidebar_state="expanded",
 )
+
+if not is_authorized(st.context.headers):
+    st.error("Access denied.")
+    st.stop()
 
 apply_theme()
 

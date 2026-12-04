@@ -10,6 +10,9 @@ from citymind.memory.semantic_store import (
 )
 
 
+@pytest.mark.filterwarnings(
+    r"ignore:^legacy embedding function config$:DeprecationWarning:^chromadb\.api\.models\.CollectionCommon$"
+)
 def test_semantic_collection_lifecycle(tmp_path):
     provider = SimpleNamespace(
         model_id="test-model-v1", dimension=384

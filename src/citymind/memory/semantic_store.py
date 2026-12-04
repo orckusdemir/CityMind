@@ -5,6 +5,7 @@ Uses explicit local embeddings and isolates semantic
 documents from deterministic numeric incident vectors.
 """
 
+import warnings
 from pathlib import Path
 
 import chromadb
@@ -72,7 +73,18 @@ def validate_collection_compatibility(
                 f"Incompatible collection metadata: {key}"
             )
 
-    configuration = collection.configuration
+    # ChromaDB 1.5.9 compatibility:
+    # Explicit embeddings may use a legacy configuration marker.
+    # Preserve strict validation and all unrelated warnings.
+    with warnings.catch_warnings():
+        warnings.filterwarnings(
+            "ignore",
+            message=r"^legacy embedding function config$",
+            category=DeprecationWarning,
+            module=r"^chromadb\.api\.models\.CollectionCommon$",
+        )
+
+        configuration = collection.configuration
     hnsw = configuration.get("hnsw")
 
     if not isinstance(hnsw, dict) or hnsw.get(

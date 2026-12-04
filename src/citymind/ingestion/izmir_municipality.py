@@ -69,7 +69,7 @@ def validate_payload(payload: object) -> list[dict]:
     return payload
 
 
-def fetch_observations(
+def _fetch_payload(
     observation_date: date,
 ) -> list[dict]:
     """Fetch municipality observations without persistence."""
@@ -105,7 +105,44 @@ def fetch_observations(
                     "Invalid JSON response"
                 ) from None
 
-            return validate_payload(payload)
+            return validate_payload_envelope(payload)
 
         finally:
             response.close()
+
+
+def validate_payload_envelope(
+    payload: object,
+) -> list:
+    """Validate batch boundaries without rejecting individual records."""
+
+    if type(payload) is not list:
+        raise IzmirDataError(
+            "Expected a JSON array"
+        )
+
+    if len(payload) > MAX_RECORDS:
+        raise IzmirDataError(
+            "Response record limit exceeded"
+        )
+
+    return payload
+
+
+
+def fetch_observations(
+    observation_date: date,
+) -> list[dict]:
+    """Fetch observations using strict record validation."""
+
+    return validate_payload(
+        _fetch_payload(observation_date)
+    )
+
+
+def fetch_observation_batch(
+    observation_date: date,
+) -> list:
+    """Fetch a bounded batch for record-level normalization."""
+
+    return _fetch_payload(observation_date)

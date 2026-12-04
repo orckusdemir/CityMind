@@ -69,9 +69,27 @@ def validate_payload(payload: object) -> list[dict]:
     return payload
 
 
+def reject_duplicate_json_keys(
+    pairs: list[tuple[str, object]],
+) -> dict[str, object]:
+    """Reject ambiguous JSON objects."""
+
+    result = {}
+
+    for key, value in pairs:
+        if key in result:
+            raise IzmirDataError(
+                "Duplicate JSON object key"
+            )
+
+        result[key] = value
+
+    return result
+
+
 def _fetch_payload(
     observation_date: date,
-) -> list[dict]:
+) -> list[object]:
     """Fetch municipality observations without persistence."""
 
     url = build_source_url(observation_date)
@@ -98,7 +116,9 @@ def _fetch_payload(
                 )
 
             try:
-                payload = response.json()
+                payload = response.json(
+                    object_pairs_hook=reject_duplicate_json_keys,
+                )
 
             except (ValueError, RecursionError):
                 raise IzmirDataError(

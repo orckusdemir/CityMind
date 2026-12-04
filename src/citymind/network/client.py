@@ -105,9 +105,20 @@ class SecureHTTPClient:
         ) as response:
 
             if not 200 <= response.status_code < 300:
+                # Never consume or decode an untrusted error body.
+                # Preserve only headers needed by retry handling.
+                safe_headers = {}
+
+                retry_after = response.headers.get(
+                    "Retry-After"
+                )
+
+                if retry_after is not None:
+                    safe_headers["Retry-After"] = retry_after
+
                 return httpx.Response(
                     status_code=response.status_code,
-                    headers=response.headers,
+                    headers=safe_headers,
                     request=response.request,
                     content=b"",
                 )

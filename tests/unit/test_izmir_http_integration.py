@@ -331,3 +331,41 @@ def test_invalid_date_before_http(mock_http):
         ingest_izmir_observations("invalid")
 
     assert calls == []
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        b'[{"GazId": 1, "GazId": 2}]',
+        b'[{"BolgeId": 6, "BolgeId": 7}]',
+        b'[{"OlcumDegeri": "11", "OlcumDegeri": "999"}]',
+        b'[{"GazId": 1, "GazId": 1}]',
+        b'[{"extra": {"a": 1, "a": 2}}]',
+        br'[{"a": 1, "\u0061": 2}]',
+    ],
+)
+def test_http_duplicate_json_keys_rejected(
+    mock_http, payload
+):
+    from citymind.ingestion.izmir_municipality import (
+        IzmirDataError,
+        fetch_observation_batch,
+    )
+
+    mock_http(
+        lambda request: httpx.Response(
+            200,
+            headers={
+                "Content-Type": "application/json",
+            },
+            content=payload,
+        )
+    )
+
+    with pytest.raises(
+        IzmirDataError,
+        match="Invalid JSON response",
+    ):
+        fetch_observation_batch(
+            date(2026, 12, 4)
+        )

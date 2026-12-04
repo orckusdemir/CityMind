@@ -108,6 +108,41 @@ class NormalizedAirQualityObservation(BaseModel):
 
     eligible_for_live_alert: Literal[False] = False
 
+    @field_validator("schema_version", mode="before")
+    @classmethod
+    def validate_schema_version_type(cls, value):
+        if type(value) is not int or value != 1:
+            raise ValueError(
+                "Invalid schema version"
+            )
+
+        return value
+
+    @field_validator(
+        "eligible_for_live_alert",
+        mode="before",
+    )
+    @classmethod
+    def validate_live_alert_flag(cls, value):
+        if value is not False:
+            raise ValueError(
+                "Live alert flag must be boolean False"
+            )
+
+        return value
+
+    @field_validator("value", mode="before")
+    @classmethod
+    def validate_measurement_type(cls, value):
+        if value is not None and type(value) not in (
+            int, float
+        ):
+            raise ValueError(
+                "Invalid measurement value type"
+            )
+
+        return value
+
     @field_validator("measured_at", "retrieved_at")
     @classmethod
     def validate_timestamp(cls, value):

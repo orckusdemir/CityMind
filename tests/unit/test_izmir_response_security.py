@@ -24,8 +24,10 @@ class MockResponseStream(httpx.SyncByteStream):
     def __init__(self, body):
         self.body = body
         self.closed = False
+        self.read_count = 0
 
     def __iter__(self):
+        self.read_count += 1
         for offset in range(0, len(self.body), 8192):
             yield self.body[offset:offset + 8192]
 
@@ -297,4 +299,69 @@ def test_public_client_valid_response(
 
     assert response.status_code == 200
     assert response.json() == []
+    assert stream.closed
+
+
+@pytest.mark.parametrize(
+    "status",
+    [301, 401, 403, 429, 500, 503],
+)
+def test_untrusted_error_headers_removed(
+    make_client, status
+):
+    client, stream = make_client(
+        b"untrusted error body",
+        headers={
+            "Content-Encoding": "gzip",
+            "Content-Length": "999999999",
+            "Transfer-Encoding": "chunked",
+            "Location": "https://example.com/",
+            "Set-Cookie": "untrusted=value",
+            "Retry-After": "60",
+        },
+        status=status,
+    )
+
+    response = client._get_bounded_izmir_response(
+        URL, 20
+    )
+
+    assert response.status_code == status
+    assert response.content == b""
+
+    assert "content-encoding" not in response.headers
+    assert "transfer-encoding" not in response.headers
+    assert "location" not in response.headers
+    assert "set-cookie" not in response.headers
+
+    assert response.headers.get(
+        "content-length"
+    ) in (None, "0")
+
+    assert response.headers["retry-after"] == "60"
+
+    assert stream.read_count == 0
+    assert stream.closed
+
+
+@pytest.mark.parametrize(
+    "status",
+    [301, 401, 403, 429, 500, 503],
+)
+def test_error_stream_never_iterated(
+    make_client, status
+):
+    client, stream = make_client(
+        b"x" * (LIMIT + 1),
+        status=status,
+    )
+
+    response = client._get_bounded_izmir_response(
+        URL, 20
+    )
+
+    assert response.status_code == status
+    assert response.content == b""
+
+    assert stream.read_count == 0
     assert stream.closed

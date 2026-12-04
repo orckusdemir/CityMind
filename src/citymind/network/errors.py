@@ -33,3 +33,8 @@ class RetryDelayExceeded(NetworkSecurityError):
 class NetworkRequestFailed(NetworkSecurityError):
     code = "network_request_failed"
     message = "External network request failed"
+
+
+class ResponseLimitExceeded(NetworkSecurityError):
+    code = "response_limit_exceeded"
+    message = "External response exceeds permitted limits"

@@ -24,6 +24,10 @@ class RateLimitPolicy:
 
 
 PROVIDER_POLICIES = MappingProxyType({
+    "izmir_municipality": RateLimitPolicy(
+        requests_per_minute=1,
+        max_wait_seconds=1.0,
+    ),
     "openaq": RateLimitPolicy(
         requests_per_minute=10,
     ),

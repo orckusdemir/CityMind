@@ -1,5 +1,7 @@
 """Strict outbound URL policy for trusted API providers."""
 
+import re
+from datetime import date
 from types import MappingProxyType
 from urllib.parse import urlsplit
 
@@ -7,6 +9,7 @@ from citymind.network.errors import URLPolicyViolation
 
 
 ALLOWED_HOSTS = MappingProxyType({
+    "izmir_municipality": "openapi.izmir.bel.tr",
     "openaq": "api.openaq.org",
     "open_meteo": "api.open-meteo.com",
     "groq": "api.groq.com",
@@ -14,6 +17,7 @@ ALLOWED_HOSTS = MappingProxyType({
 
 
 ALLOWED_PATH_PREFIXES = MappingProxyType({
+    "izmir_municipality": ("/api/ibb/cevre/havadegerleri/",),
     "openaq": ("/v3/",),
     "open_meteo": ("/v1/forecast",),
     "groq": ("/openai/v1/",),
@@ -101,6 +105,26 @@ def validate_outbound_url(
         )
     ):
         raise URLPolicyViolation()
+
+    if provider == "izmir_municipality":
+        if "?" in url:
+            raise URLPolicyViolation()
+
+        match = re.fullmatch(
+            r"/api/ibb/cevre/havadegerleri/"
+            r"([0-9]{4}-[0-9]{2}-[0-9]{2})",
+            path,
+        )
+
+        if match is None:
+            raise URLPolicyViolation()
+
+        try:
+            date.fromisoformat(match.group(1))
+        except ValueError:
+            raise URLPolicyViolation() from None
+
+        return url
 
     allowed_prefixes = ALLOWED_PATH_PREFIXES[provider]
 

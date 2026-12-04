@@ -20,6 +20,7 @@ from citymind.network.config import (
 from citymind.network.errors import (
     NetworkRequestFailed,
     RetryExhausted,
+    ResponseLimitExceeded,
     URLPolicyViolation,
 )
 from citymind.network.rate_limiter import (
@@ -35,6 +36,9 @@ from citymind.network.url_policy import (
 )
 from citymind.runtime.context import get_active_budget
 
+IZMIR_MAX_RESPONSE_BYTES = 256 * 1024
+
+
 class SecureHTTPClient:
     """Bounded outbound GET requests."""
 
@@ -45,7 +49,11 @@ class SecureHTTPClient:
         timeout: float = 20.0,
         retry_policy: RetryPolicy = DEFAULT_RETRY_POLICY,
     ):
-        if provider not in ("openaq", "open_meteo"):
+        if provider not in (
+            "openaq",
+            "open_meteo",
+            "izmir_municipality",
+        ):
             raise URLPolicyViolation()
 
         if (
@@ -57,6 +65,15 @@ class SecureHTTPClient:
 
         if type(retry_policy) is not RetryPolicy:
             raise ValueError("Invalid retry policy")
+
+        if provider == "izmir_municipality":
+            if retry_policy is DEFAULT_RETRY_POLICY:
+                retry_policy = RetryPolicy(max_retries=0)
+
+            if retry_policy.max_retries != 0:
+                raise ValueError(
+                    "Izmir provider requires zero retries"
+                )
 
         self._provider = provider
         self._timeout = timeout
@@ -72,6 +89,80 @@ class SecureHTTPClient:
                 trust_env=False,
             ),
         )
+
+    def _get_bounded_izmir_response(
+        self,
+        url: str,
+        timeout: float,
+    ) -> httpx.Response:
+
+        with self._client.stream(
+            "GET",
+            url,
+            headers={"Accept-Encoding": "identity"},
+            timeout=timeout,
+            follow_redirects=False,
+        ) as response:
+
+            if not 200 <= response.status_code < 300:
+                return httpx.Response(
+                    status_code=response.status_code,
+                    headers=response.headers,
+                    request=response.request,
+                    content=b"",
+                )
+
+            encoding = response.headers.get(
+                "Content-Encoding", "identity"
+            ).strip().lower()
+
+            if encoding != "identity":
+                raise NetworkRequestFailed()
+
+            length = response.headers.get(
+                "Content-Length"
+            )
+
+            if length is not None:
+                if (
+                    not length.isascii()
+                    or not length.isdecimal()
+                    or len(length) > 20
+                ):
+                    raise NetworkRequestFailed()
+
+                if int(length) > IZMIR_MAX_RESPONSE_BYTES:
+                    raise ResponseLimitExceeded()
+
+            body = bytearray()
+            budget = get_active_budget()
+
+            for chunk in response.iter_raw(
+                chunk_size=8192
+            ):
+                if budget is not None:
+                    budget.ensure_active()
+
+                if (
+                    len(body) + len(chunk)
+                    > IZMIR_MAX_RESPONSE_BYTES
+                ):
+                    raise ResponseLimitExceeded()
+
+                body.extend(chunk)
+
+            if (
+                length is not None
+                and len(body) != int(length)
+            ):
+                raise NetworkRequestFailed()
+
+            return httpx.Response(
+                status_code=response.status_code,
+                headers=response.headers,
+                content=bytes(body),
+                request=response.request,
+            )
 
     def __enter__(self):
         return self
@@ -104,6 +195,10 @@ class SecureHTTPClient:
             self._provider,
             url,
         )
+
+        if self._provider == "izmir_municipality":
+            if params is not None or headers is not None:
+                raise URLPolicyViolation()
 
         if headers is not None:
             if any(
@@ -148,13 +243,19 @@ class SecureHTTPClient:
             retry_after = None
 
             try:
-                response = self._client.get(
-                    url,
-                    params=params,
-                    headers=headers,
-                    timeout=timeout,
-                    follow_redirects=False,
-                )
+                if self._provider == "izmir_municipality":
+                    response = self._get_bounded_izmir_response(
+                        url,
+                        timeout,
+                    )
+                else:
+                    response = self._client.get(
+                        url,
+                        params=params,
+                        headers=headers,
+                        timeout=timeout,
+                        follow_redirects=False,
+                    )
 
             except (
                 httpx.ConnectTimeout,

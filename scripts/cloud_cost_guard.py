@@ -8,6 +8,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from cloud_quota_metrics import collect_monthly_usage
+from cloud_billing_evidence import collect_billing_evidence
 
 ROOT = Path(__file__).resolve().parent
 
@@ -306,6 +307,32 @@ class CostGuard:
             and len(replicas) == 0
         )
 
+    def audit_billing_evidence(self):
+        evidence = collect_billing_evidence(
+            self.query,
+            self.subscription,
+        )
+
+        self.record(
+            "Reported monthly billing evidence",
+            evidence["status"],
+            records=evidence["records"],
+            currency=evidence["currency"],
+            reported_cost_eur=evidence["reported_cost_eur"],
+            positive_cost_records=evidence["positive_cost_records"],
+            unexpected_meters=evidence["unexpected_meters"],
+            nonzero_price_records=evidence["nonzero_price_records"],
+            acr_unit_days=evidence["acr_unit_days"],
+            acr_monthly_limit=evidence["acr_monthly_limit"],
+            acr_percent=evidence["acr_percent"],
+            search_free_hours=evidence["search_free_hours"],
+            latest_usage_date=evidence["latest_usage_date"],
+            evidence_age_days=evidence["evidence_age_days"],
+            billing_complete=False,
+            entitlement_verified=False,
+            reasons=evidence["reasons"],
+        )
+
     def audit_monthly_quota(self):
         usage = collect_monthly_usage(self.query)
 
@@ -372,6 +399,7 @@ class CostGuard:
             self.audit_other_projects,
             self.audit_health,
             self.audit_monthly_quota,
+            self.audit_billing_evidence,
         ]
 
         for audit in audits:

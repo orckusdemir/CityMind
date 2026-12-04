@@ -251,6 +251,7 @@ def test_pending_protections_deny_demo(guard, monkeypatch):
         "audit_other_projects",
         "audit_health",
         "audit_monthly_quota",
+        "audit_billing_evidence",
     ]
 
     for method in methods:
@@ -264,3 +265,94 @@ def test_pending_protections_deny_demo(guard, monkeypatch):
     assert report["blocked"] == 2
     assert report["demo_allowed"] is False
     assert report["status"] == "BLOCK"
+
+
+@pytest.mark.parametrize(
+    "status,cost,percent",
+    [
+        ("PASS", 0, 1.555903),
+        ("WARNING", 0, 50),
+        ("BLOCK", 0, 75),
+        ("BLOCK", 0.01, 1.555903),
+    ],
+)
+def test_billing_evidence_integration(
+    guard, monkeypatch, status, cost, percent
+):
+    audit = guard.CostGuard()
+
+    evidence = {
+        "status": status,
+        "records": 7,
+        "currency": "EUR",
+        "reported_cost_eur": cost,
+        "positive_cost_records": int(cost > 0),
+        "unexpected_meters": 0,
+        "nonzero_price_records": 0,
+        "acr_unit_days": percent * 31 / 100,
+        "acr_monthly_limit": 31,
+        "acr_percent": percent,
+        "search_free_hours": 75,
+        "latest_usage_date": "2026-12-04",
+        "evidence_age_days": 0,
+        "reasons": [],
+    }
+
+    monkeypatch.setattr(
+        guard,
+        "collect_billing_evidence",
+        lambda query, subscription: evidence,
+    )
+
+    audit.audit_billing_evidence()
+
+    result = audit.checks[0]
+
+    assert result["status"] == status
+    assert result["reported_cost_eur"] == cost
+    assert result["billing_complete"] is False
+    assert result["entitlement_verified"] is False
+
+    if status != "PASS":
+        assert audit.report()["demo_allowed"] is False
+
+
+def test_billing_api_failure_is_blocked(
+    guard, monkeypatch
+):
+    audit = guard.CostGuard()
+
+    methods = [
+        "audit_subscription",
+        "audit_budget",
+        "audit_inventory",
+        "audit_registry",
+        "audit_other_projects",
+        "audit_health",
+        "audit_monthly_quota",
+    ]
+
+    for method in methods:
+        monkeypatch.setattr(
+            audit, method, lambda: None
+        )
+
+    def broken_billing(*args):
+        raise TimeoutError("Synthetic billing timeout")
+
+    monkeypatch.setattr(
+        guard,
+        "collect_billing_evidence",
+        broken_billing,
+    )
+
+    report = audit.run()
+
+    assert report["status"] == "BLOCK"
+    assert report["demo_allowed"] is False
+    assert report["blocked"] == 3
+
+    assert any(
+        item.get("error_type") == "TimeoutError"
+        for item in report["checks"]
+    )

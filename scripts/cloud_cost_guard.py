@@ -7,6 +7,8 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
+from cloud_quota_metrics import collect_monthly_usage
+
 ROOT = Path(__file__).resolve().parent
 
 RESOURCE_GROUP = "rg-citymind-dev"
@@ -304,6 +306,41 @@ class CostGuard:
             and len(replicas) == 0
         )
 
+    def audit_monthly_quota(self):
+        usage = collect_monthly_usage(self.query)
+
+        quotas = (
+            (
+                "Monthly estimated CPU usage",
+                usage["cpu_seconds"],
+                CPU_FREE_QUOTA,
+            ),
+            (
+                "Monthly estimated memory usage",
+                usage["memory_seconds"],
+                MEMORY_FREE_QUOTA,
+            ),
+            (
+                "Monthly platform HTTP requests",
+                usage["requests"],
+                REQUEST_FREE_QUOTA,
+            ),
+        )
+
+        for name, used, limit in quotas:
+            status, ratio = quota_status(used, limit)
+
+            self.record(
+                name,
+                status,
+                used=used,
+                limit=limit,
+                percent=round(ratio * 100, 6),
+                billing_verified=False,
+                period_start=usage["start"],
+                period_end=usage["end"],
+            )
+
     def audit_health(self):
         result = subprocess.run(
             [
@@ -334,6 +371,7 @@ class CostGuard:
             self.audit_registry,
             self.audit_other_projects,
             self.audit_health,
+            self.audit_monthly_quota,
         ]
 
         for audit in audits:
@@ -351,12 +389,6 @@ class CostGuard:
 
         # These protections are not implemented yet.
         # Never approve a demo based on incomplete evidence.
-
-        self.record(
-            "Subscription-wide monthly quota verification",
-            "BLOCK",
-            reason="Metric verification pending",
-        )
 
         self.record(
             "Free service entitlement verification",

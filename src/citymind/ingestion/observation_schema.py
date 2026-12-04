@@ -79,6 +79,8 @@ class NormalizedAirQualityObservation(BaseModel):
 
     observation_date: date
 
+    requested_date: date | None = None
+
     measured_at: datetime | None = None
 
     retrieved_at: datetime
@@ -192,5 +194,36 @@ class NormalizedAirQualityObservation(BaseModel):
             raise ValueError(
                 "Measurement timestamp exceeds retrieval time"
             )
+
+        if self.requested_date is not None:
+            if self.observation_date > self.requested_date:
+                raise ValueError(
+                    "Observation date exceeds requested date"
+                )
+
+            if self.provider_id == "izmir_municipality":
+                expected_url = (
+                    "https://openapi.izmir.bel.tr"
+                    "/api/ibb/cevre/havadegerleri/"
+                    + self.requested_date.isoformat()
+                )
+
+                if self.source_url != expected_url:
+                    raise ValueError(
+                        "Source URL does not match requested date"
+                    )
+
+                if (
+                    self.city_id != "izmir"
+                    or self.country_code != "TR"
+                    or self.source_type != "physical_measurement"
+                    or self.station_id is not None
+                    or self.measured_at is not None
+                    or self.averaging_period != "daily"
+                    or self.pollutant not in ("pm10", "so2")
+                ):
+                    raise ValueError(
+                        "Incompatible Izmir observation provenance"
+                    )
 
         return self

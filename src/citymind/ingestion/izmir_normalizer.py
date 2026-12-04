@@ -276,6 +276,7 @@ def normalize_observation(
         value=value,
         unit="µg/m³",
         observation_date=observation_date,
+        requested_date=requested_date,
         measured_at=None,
         retrieved_at=retrieved_at.astimezone(
             timezone.utc

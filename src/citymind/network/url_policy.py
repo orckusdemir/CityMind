@@ -9,6 +9,7 @@ from citymind.network.errors import URLPolicyViolation
 
 
 ALLOWED_HOSTS = MappingProxyType({
+    "vienna_municipality": "www.wien.gv.at",
     "izmir_municipality": "openapi.izmir.bel.tr",
     "openaq": "api.openaq.org",
     "open_meteo": "api.open-meteo.com",
@@ -17,6 +18,7 @@ ALLOWED_HOSTS = MappingProxyType({
 
 
 ALLOWED_PATH_PREFIXES = MappingProxyType({
+    "vienna_municipality": ("/ma22-lgb/umweltgut/lumesakt-v2.csv",),
     "izmir_municipality": ("/api/ibb/cevre/havadegerleri/",),
     "openaq": ("/v3/",),
     "open_meteo": ("/v1/forecast",),
@@ -105,6 +107,14 @@ def validate_outbound_url(
         )
     ):
         raise URLPolicyViolation()
+
+    if provider == "vienna_municipality":
+        if url != (
+            "https://www.wien.gv.at"
+            "/ma22-lgb/umweltgut/lumesakt-v2.csv"
+        ):
+            raise URLPolicyViolation()
+        return url
 
     if provider == "izmir_municipality":
         if "?" in url:

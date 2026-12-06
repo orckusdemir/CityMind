@@ -36,7 +36,13 @@ from citymind.network.url_policy import (
 )
 from citymind.runtime.context import get_active_budget
 
-IZMIR_MAX_RESPONSE_BYTES = 256 * 1024
+MUNICIPAL_MAX_RESPONSE_BYTES = 256 * 1024
+IZMIR_MAX_RESPONSE_BYTES = MUNICIPAL_MAX_RESPONSE_BYTES
+
+BOUNDED_MUNICIPAL_PROVIDERS = frozenset({
+    "izmir_municipality",
+    "vienna_municipality",
+})
 
 
 class SecureHTTPClient:
@@ -53,6 +59,7 @@ class SecureHTTPClient:
             "openaq",
             "open_meteo",
             "izmir_municipality",
+            "vienna_municipality",
         ):
             raise URLPolicyViolation()
 
@@ -66,13 +73,15 @@ class SecureHTTPClient:
         if type(retry_policy) is not RetryPolicy:
             raise ValueError("Invalid retry policy")
 
-        if provider == "izmir_municipality":
+        if provider in BOUNDED_MUNICIPAL_PROVIDERS:
             if retry_policy is DEFAULT_RETRY_POLICY:
                 retry_policy = RetryPolicy(max_retries=0)
 
             if retry_policy.max_retries != 0:
                 raise ValueError(
                     "Izmir provider requires zero retries"
+                    if provider == "izmir_municipality"
+                    else "Vienna provider requires zero retries"
                 )
 
         self._provider = provider
@@ -90,7 +99,7 @@ class SecureHTTPClient:
             ),
         )
 
-    def _get_bounded_izmir_response(
+    def _get_bounded_municipal_response(
         self,
         url: str,
         timeout: float,
@@ -175,6 +184,21 @@ class SecureHTTPClient:
                 request=response.request,
             )
 
+    def _get_bounded_izmir_response(
+        self,
+        url: str,
+        timeout: float,
+    ) -> httpx.Response:
+        """Compatibility wrapper for Izmir response handling."""
+
+        if self._provider != "izmir_municipality":
+            raise URLPolicyViolation()
+
+        return self._get_bounded_municipal_response(
+            url,
+            timeout,
+        )
+
     def __enter__(self):
         return self
 
@@ -207,7 +231,7 @@ class SecureHTTPClient:
             url,
         )
 
-        if self._provider == "izmir_municipality":
+        if self._provider in BOUNDED_MUNICIPAL_PROVIDERS:
             if params is not None or headers is not None:
                 raise URLPolicyViolation()
 
@@ -254,8 +278,8 @@ class SecureHTTPClient:
             retry_after = None
 
             try:
-                if self._provider == "izmir_municipality":
-                    response = self._get_bounded_izmir_response(
+                if self._provider in BOUNDED_MUNICIPAL_PROVIDERS:
+                    response = self._get_bounded_municipal_response(
                         url,
                         timeout,
                     )

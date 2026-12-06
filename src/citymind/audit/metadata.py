@@ -15,6 +15,7 @@ ALLOWED_VALUES = MappingProxyType({
         "openaq",
         "open_meteo",
         "izmir_municipality",
+        "vienna_municipality",
     }),
 
     "model": frozenset({

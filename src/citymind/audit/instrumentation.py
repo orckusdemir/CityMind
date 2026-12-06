@@ -78,6 +78,7 @@ def instrument_operation(
                     "openaq",
                     "open_meteo",
                     "izmir_municipality",
+                    "vienna_municipality",
                     "groq",
                 ):
                     resolved_provider = candidate

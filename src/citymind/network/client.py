@@ -44,6 +44,7 @@ IZMIR_MAX_RESPONSE_BYTES = MUNICIPAL_MAX_RESPONSE_BYTES
 BOUNDED_MUNICIPAL_PROVIDERS = frozenset({
     "izmir_municipality",
     "vienna_municipality",
+    "catalonia_xvpca",
 })
 
 
@@ -62,6 +63,7 @@ class SecureHTTPClient:
             "open_meteo",
             "izmir_municipality",
             "vienna_municipality",
+            "catalonia_xvpca",
         ):
             raise URLPolicyViolation()
 
@@ -84,6 +86,8 @@ class SecureHTTPClient:
                     "Izmir provider requires zero retries"
                     if provider == "izmir_municipality"
                     else "Vienna provider requires zero retries"
+                    if provider == "vienna_municipality"
+                    else "Barcelona provider requires zero retries"
                 )
 
         self._provider = provider
@@ -108,6 +112,9 @@ class SecureHTTPClient:
     ) -> httpx.Response:
 
         require_provider_access(self._provider)
+
+        if self._provider == "catalonia_xvpca":
+            validate_outbound_url(self._provider, url)
 
         with self._client.stream(
             "GET",

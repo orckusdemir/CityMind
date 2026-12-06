@@ -24,6 +24,10 @@ class RateLimitPolicy:
 
 
 PROVIDER_POLICIES = MappingProxyType({
+    "catalonia_xvpca": RateLimitPolicy(
+        requests_per_minute=1,
+        max_wait_seconds=1.0,
+    ),
     "vienna_municipality": RateLimitPolicy(
         requests_per_minute=1,
         max_wait_seconds=1.0,

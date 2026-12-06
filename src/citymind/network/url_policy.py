@@ -6,9 +6,11 @@ from types import MappingProxyType
 from urllib.parse import urlsplit
 
 from citymind.network.errors import URLPolicyViolation
+from citymind.network.barcelona_query import validate_barcelona_url
 
 
 ALLOWED_HOSTS = MappingProxyType({
+    "catalonia_xvpca": "analisi.transparenciacatalunya.cat",
     "vienna_municipality": "www.wien.gv.at",
     "izmir_municipality": "openapi.izmir.bel.tr",
     "openaq": "api.openaq.org",
@@ -18,6 +20,7 @@ ALLOWED_HOSTS = MappingProxyType({
 
 
 ALLOWED_PATH_PREFIXES = MappingProxyType({
+    "catalonia_xvpca": ("/resource/tasf-thgu.json",),
     "vienna_municipality": ("/ma22-lgb/umweltgut/lumesakt-v2.csv",),
     "izmir_municipality": ("/api/ibb/cevre/havadegerleri/",),
     "openaq": ("/v3/",),
@@ -107,6 +110,9 @@ def validate_outbound_url(
         )
     ):
         raise URLPolicyViolation()
+
+    if provider == "catalonia_xvpca":
+        return validate_barcelona_url(url)
 
     if provider == "vienna_municipality":
         if url != (

@@ -7,6 +7,7 @@ import unicodedata
 
 from dataclasses import dataclass
 from datetime import date
+from decimal import Decimal, InvalidOperation
 
 from citymind.network.barcelona_query import (
     MAX_RECORDS,
@@ -105,6 +106,56 @@ def reject_nonfinite_constant(value):
         "Nonfinite JSON constant"
     )
 
+
+def parse_safe_float(token: str) -> float:
+    """Reject unsafe JSON floating-point conversions."""
+
+    if len(token) > 128:
+        raise BarcelonaJSONError(
+            "JSON numeric token limit exceeded"
+        )
+
+    try:
+        exact = Decimal(token)
+        value = float(exact)
+
+    except (
+        InvalidOperation,
+        ValueError,
+        OverflowError,
+    ):
+        raise BarcelonaJSONError(
+            "Invalid JSON numeric conversion"
+        ) from None
+
+    if not exact.is_finite() or not math.isfinite(value):
+        raise BarcelonaJSONError(
+            "JSON numeric overflow"
+        )
+
+    if value == 0.0 and exact != 0:
+        raise BarcelonaJSONError(
+            "JSON numeric underflow"
+        )
+
+    return value
+
+def parse_safe_int(token: str) -> int:
+    """Enforce bounded integer conversion."""
+
+    if len(token) > 79:
+        raise BarcelonaJSONError(
+            "JSON integer token limit exceeded"
+        )
+
+    value = int(token)
+
+    if value.bit_length() > 256:
+        raise BarcelonaJSONError(
+            "JSON integer limit exceeded"
+        )
+
+    return value
 
 def validate_text(value):
 
@@ -247,6 +298,8 @@ def parse_barcelona_json(
             text,
             object_pairs_hook=reject_duplicate_keys,
             parse_constant=reject_nonfinite_constant,
+            parse_float=parse_safe_float,
+            parse_int=parse_safe_int,
         )
 
     except (ValueError, RecursionError):
@@ -268,6 +321,9 @@ def parse_barcelona_json(
     measurements = []
     stations = set()
     record_keys = set()
+    station_names = {}
+    pollutant_codes = {}
+    magnitude_labels = {}
 
     for record in records:
 
@@ -280,6 +336,20 @@ def parse_barcelona_json(
             raise BarcelonaJSONError(
                 "Required record fields missing"
             )
+
+        for field in record:
+
+            if (
+                re.fullmatch(
+                    r"[hH][0-9]+",
+                    field,
+                    flags=re.ASCII,
+                )
+                and field not in HOURLY_FIELDS
+            ):
+                raise BarcelonaJSONError(
+                    "Unexpected hourly field"
+                )
 
         if record["codi_ine"] != MUNICIPALITY_CODE:
             raise BarcelonaJSONError(
@@ -311,10 +381,45 @@ def parse_barcelona_json(
             requested_date,
         )
 
+        previous_name = station_names.setdefault(
+            station,
+            station_name,
+        )
+
+        if previous_name != station_name:
+            raise BarcelonaJSONError(
+                "Conflicting station identity"
+            )
+
+        logical_pollutant = (
+            "PM25"
+            if pollutant == "PM2.5"
+            else pollutant
+        )
+
+        previous_code = pollutant_codes.setdefault(
+            logical_pollutant,
+            magnitude,
+        )
+
+        if previous_code != magnitude:
+            raise BarcelonaJSONError(
+                "Conflicting pollutant magnitude code"
+            )
+
+        previous_label = magnitude_labels.setdefault(
+            magnitude,
+            logical_pollutant,
+        )
+
+        if previous_label != logical_pollutant:
+            raise BarcelonaJSONError(
+                "Conflicting magnitude pollutant label"
+            )
+
         key = (
             station,
-            pollutant,
-            magnitude,
+            logical_pollutant,
             actual_date,
         )
 

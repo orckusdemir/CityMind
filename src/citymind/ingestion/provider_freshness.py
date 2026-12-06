@@ -60,7 +60,17 @@ def _validated_snapshot(
     if type(result.observations) is not tuple:
         raise TypeError("Invalid result observations")
 
-    validate_result_capability(result)
+    for name in (
+        "network_authorized",
+        "live_alert_allowed",
+        "persistence_allowed",
+        "redistribution_allowed",
+        "historical_use_authorized",
+    ):
+        if getattr(result.restrictions, name) is not False:
+            raise ValueError(
+                f"Unexpected operational permission: {name}"
+            )
 
     request = replace(result.request)
     quality = replace(result.quality)

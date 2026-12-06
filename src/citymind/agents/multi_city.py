@@ -3,7 +3,14 @@
 from datetime import datetime
 
 from citymind.audit.lifecycle import audit_scope
-from citymind.audit.schemas import AuditComponent
+from citymind.audit.schemas import (
+    AuditComponent,
+    AuditEventType,
+    AuditOutcome,
+    AuditSeverity,
+)
+from citymind.audit.integration import record_audit_event
+from citymind.audit.context import resolve_correlation_id
 from citymind.runtime.context import get_active_budget
 
 from citymind.city_execution import (
@@ -50,6 +57,28 @@ def run_multi_city_agent(
 
         if budget is not None:
             budget.ensure_active()
+
+        record_audit_event(
+            AuditEventType.AGENT_EXECUTION_RESULT,
+            AuditComponent.AGENT,
+            (
+                AuditOutcome.FAILURE
+                if report.status.value == "failed"
+                else AuditOutcome.SUCCESS
+            ),
+            severity=(
+                AuditSeverity.ERROR
+                if report.status.value == "failed"
+                else AuditSeverity.WARNING
+                if report.status.value == "degraded"
+                else AuditSeverity.INFO
+            ),
+            correlation_id=resolve_correlation_id(),
+            metadata={
+                "simulated": True,
+                "status": report.status.value,
+            },
+        )
 
         cities = []
 

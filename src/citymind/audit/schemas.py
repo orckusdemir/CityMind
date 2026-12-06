@@ -16,6 +16,7 @@ class AuditEventType(StrEnum):
 
     AGENT_STARTED = "agent.started"
     AGENT_COMPLETED = "agent.completed"
+    AGENT_EXECUTION_RESULT = "agent.execution_result"
     AGENT_FAILED = "agent.failed"
 
     TOOL_STARTED = "tool.started"

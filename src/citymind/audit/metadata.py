@@ -31,6 +31,8 @@ ALLOWED_VALUES = MappingProxyType({
     "tool_name": frozenset({
         "analyze_pm25",
         "check_measurement_quality",
+        "get_city_information",
+        "get_city_information",
     }),
 
     "status": frozenset({
@@ -43,6 +45,8 @@ ALLOWED_VALUES = MappingProxyType({
         "started",
         "retry",
         "insufficient_evidence",
+        "degraded",
+        "degraded",
         "not_required",
         "error",
     }),

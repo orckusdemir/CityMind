@@ -49,3 +49,37 @@ def validate_measurement_quality_result(
             raise MCPInvalidResponseError("Inconsistent quality result")
 
     return expected
+
+
+def validate_city_information_result(
+    result: dict,
+    city_id: str,
+) -> dict:
+    """Verify MCP city information deterministically."""
+
+    from citymind.tools.city_information import (
+        get_city_information,
+    )
+
+    expected = get_city_information(city_id)
+
+    if type(result) is not dict:
+        raise MCPInvalidResponseError("Invalid city information")
+
+    if set(result) != set(expected):
+        raise MCPInvalidResponseError("Unexpected city fields")
+
+    for key, value in expected.items():
+        received = result[key]
+
+        if type(received) is not type(value):
+            raise MCPInvalidResponseError("Invalid city field type")
+
+        if type(value) is list:
+            if any(type(item) is not str for item in received):
+                raise MCPInvalidResponseError("Invalid pollutant type")
+
+        if received != value:
+            raise MCPInvalidResponseError("Inconsistent city information")
+
+    return expected

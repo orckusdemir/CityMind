@@ -13,6 +13,12 @@ class ToolSpec:
 
 
 TOOL_REGISTRY = MappingProxyType({
+    "get_city_information": ToolSpec(
+        name="get_city_information",
+        description="Read static city capabilities.",
+        required_arguments=("city_id",),
+        read_only=True,
+    ),
     "analyze_pm25": ToolSpec(
         name="analyze_pm25",
         description="Analyze PM2.5 severity and freshness.",

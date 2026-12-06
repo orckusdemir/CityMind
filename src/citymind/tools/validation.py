@@ -21,6 +21,13 @@ def validate_tool_arguments(
     if set(arguments) != set(spec.required_arguments):
         raise ValueError("Unexpected or missing tool arguments")
 
+    if tool_name == "get_city_information":
+        from citymind.city_registry import get_city_config
+
+        config = get_city_config(arguments["city_id"])
+
+        return {"city_id": config.city_id}
+
     measurement = {
         "value": arguments["value"],
         "period": {

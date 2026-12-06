@@ -114,4 +114,14 @@ async def _call_tool_with_session(
                 "MCP tool must return a dictionary"
             )
 
+        if tool_name == "get_city_information":
+            from citymind.tools.result_validation import (
+                validate_city_information_result,
+            )
+
+            return validate_city_information_result(
+                data,
+                arguments["city_id"],
+            )
+
         return data

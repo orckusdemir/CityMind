@@ -74,5 +74,15 @@ def check_measurement_quality(
     return measurement_quality_tool(measurement)
 
 
+@mcp.tool()
+def get_city_information(city_id: str) -> dict:
+    """Return static city capabilities, not current measurements."""
+    from citymind.tools.city_information import (
+        get_city_information as read_city_information,
+    )
+
+    return read_city_information(city_id)
+
+
 if __name__ == "__main__":
     mcp.run(transport="stdio")

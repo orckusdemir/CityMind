@@ -14,6 +14,7 @@ ALLOWED_VALUES = MappingProxyType({
         "gemini",
         "openaq",
         "open_meteo",
+        "izmir_municipality",
     }),
 
     "model": frozenset({
@@ -56,6 +57,7 @@ ALLOWED_VALUES = MappingProxyType({
         "retry_exhausted",
         "retry_delay_exceeded",
         "network_request_failed",
+        "response_limit_exceeded",
         "rate_limit_exceeded",
         "timeout",
         "invalid_input",

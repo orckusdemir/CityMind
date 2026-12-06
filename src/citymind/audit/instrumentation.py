@@ -77,6 +77,7 @@ def instrument_operation(
                 if type(candidate) is str and candidate in (
                     "openaq",
                     "open_meteo",
+                    "izmir_municipality",
                     "groq",
                 ):
                     resolved_provider = candidate

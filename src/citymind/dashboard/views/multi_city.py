@@ -1,0 +1,169 @@
+"""Multi-city catalog and isolated demo interface."""
+
+from datetime import datetime, timezone
+
+import streamlit as st
+
+from citymind.dashboard.multi_city import (
+    city_catalog,
+    OfflineDashboardDemo,
+)
+
+
+def render(client=None):
+    """Read-only city catalog in the existing workspace."""
+
+    st.title("Multi-City Control Center")
+
+    st.caption(
+        "Static provider capabilities | Offline readiness"
+    )
+
+    st.warning(
+        "Live provider access is not authorized "
+        "by this workspace."
+    )
+
+    catalog = city_catalog()
+
+    for column, city in zip(st.columns(3), catalog):
+        with column:
+            with st.container(border=True):
+                st.subheader(city["city_id"].title())
+                st.metric("Role", city["role"].title())
+                st.caption(city["provider_id"])
+                st.write(
+                    ", ".join(city["supported_pollutants"])
+                )
+                st.caption("Live access: Blocked")
+
+    st.subheader("Provider capabilities")
+
+    st.dataframe(
+        [{
+            "City": city["city_id"],
+            "Provider": city["provider_id"],
+            "Timezone": city["timezone"],
+            "Source": city["source_type"],
+            "Temporal profile": city["temporal_profile"],
+            "License verified": city["license_verified"],
+        } for city in catalog],
+        hide_index=True,
+        width="stretch",
+    )
+
+    st.subheader("Security boundaries")
+
+    st.write("Real measurement ingestion: Disabled")
+    st.write("Live alerts: Disabled")
+    st.write("Public redistribution: Disabled")
+    st.write("Automatic activation: Disabled")
+
+    st.info(
+        "Activation and quota administration are available "
+        "only in the separate local synthetic demo."
+    )
+
+
+def render_demo():
+
+    st.title("Multi-City Administration")
+
+    st.warning(
+        "SYNTHETIC OFFLINE DEMO. "
+        "No real measurements or operational permissions."
+    )
+
+    key = "citymind_isolated_demo"
+
+    if key not in st.session_state:
+        st.session_state[key] = OfflineDashboardDemo()
+
+    demo = st.session_state[key]
+    now = datetime.now(timezone.utc)
+
+    try:
+        city = st.selectbox(
+            "Optional city",
+            ["vienna", "barcelona"],
+        )
+
+        minutes = st.select_slider(
+            "Activation duration (minutes)",
+            options=[120, 180, 240, 360, 720, 1440],
+            value=120,
+        )
+
+        left, right = st.columns(2)
+
+        with left:
+            if st.button("Activate offline city"):
+                demo.activate(city, minutes, now=now)
+                st.session_state.pop(
+                    "citymind_demo_result", None
+                )
+                st.success("Offline activation recorded.")
+
+        with right:
+            if st.button("Deactivate offline city"):
+                demo.deactivate(city, now=now)
+                st.session_state.pop(
+                    "citymind_demo_result", None
+                )
+                st.info("Offline activation removed.")
+
+        if st.button("Run synthetic demonstration"):
+            st.session_state["citymind_demo_result"] = (
+                demo.run(now=now)
+            )
+
+        rows = demo.snapshot(now=now)
+
+    except (ValueError, RuntimeError, PermissionError):
+        st.error("Offline operation blocked or unavailable.")
+        return
+
+    st.subheader("Activation and quota")
+
+    st.metric(
+        "Synthetic daily global quota",
+        f"{rows[0]['global_used']} / "
+        f"{rows[0]['global_limit']}",
+    )
+
+    st.dataframe(
+        [{
+            "City": row["city_id"],
+            "Activation": row["activation_status"],
+            "Remaining seconds": row["remaining_seconds"],
+            "Used": row["city_used"],
+            "Daily limit": row["city_limit"],
+            "Available": row["available"],
+        } for row in rows],
+        hide_index=True,
+        width="stretch",
+    )
+
+    result = st.session_state.get(
+        "citymind_demo_result"
+    )
+
+    if result is not None:
+        st.subheader("Last synthetic execution")
+
+        st.caption(
+            "Execution snapshot, not current provider status."
+        )
+
+        st.write("Execution status:", result["status"])
+
+        st.dataframe(
+            result["cities"],
+            hide_index=True,
+            width="stretch",
+        )
+
+    st.caption(
+        "Quota is isolated to this demo session. "
+        "No actual billing or provider quota is represented."
+    )

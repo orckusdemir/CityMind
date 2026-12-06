@@ -13,6 +13,8 @@ from citymind.audit.schemas import (
     AuditOutcome,
 )
 
+from citymind.network.access import require_provider_access
+
 from citymind.network.config import (
     DEFAULT_RETRY_POLICY,
     RetryPolicy,
@@ -104,6 +106,8 @@ class SecureHTTPClient:
         url: str,
         timeout: float,
     ) -> httpx.Response:
+
+        require_provider_access(self._provider)
 
         with self._client.stream(
             "GET",
@@ -225,6 +229,8 @@ class SecureHTTPClient:
         headers=None,
     ) -> httpx.Response:
         """Execute a bounded, allowlisted GET request."""
+
+        require_provider_access(self._provider)
 
         validate_outbound_url(
             self._provider,

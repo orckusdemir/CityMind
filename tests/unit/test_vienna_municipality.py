@@ -230,7 +230,10 @@ def test_public_provider_access_blocked():
         client.assert_not_called()
 
 
-def test_mocked_transport_integration():
+@patch(
+    "citymind.ingestion.vienna_municipality.require_provider_access"
+)
+def test_mocked_transport_integration(mock_access):
 
     mock_response = response()
 
@@ -266,7 +269,10 @@ def test_mocked_transport_integration():
         factory.return_value.__exit__.assert_called_once()
 
 
-def test_mocked_transport_invalid_response():
+@patch(
+    "citymind.ingestion.vienna_municipality.require_provider_access"
+)
+def test_mocked_transport_invalid_response(mock_access):
 
     with patch(
         "citymind.ingestion.vienna_municipality.SecureHTTPClient"

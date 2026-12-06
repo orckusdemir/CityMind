@@ -128,6 +128,13 @@ def test_request_overrides_rejected(kwargs):
 
 @pytest.fixture
 def mock_client():
+    with patch(
+        "citymind.network.client.require_provider_access"
+    ):
+        yield from _mock_client()
+
+
+def _mock_client():
     calls = []
 
     with (

@@ -3,6 +3,8 @@
 import httpx
 
 from citymind.network.client import SecureHTTPClient
+from citymind.network.access import require_provider_access
+from citymind.network.errors import URLPolicyViolation
 
 from citymind.ingestion.vienna_csv_parser import (
     MAX_CSV_BYTES,
@@ -114,6 +116,13 @@ def process_vienna_response(
 
 def _fetch_vienna_once() -> ViennaIngestionResult:
     """Internal transport path for isolated mock verification."""
+
+    try:
+        require_provider_access(PROVIDER_ID)
+    except URLPolicyViolation:
+        raise ViennaProviderAccessDenied(
+            "Vienna provider access is not approved"
+        ) from None
 
     with SecureHTTPClient(
         PROVIDER_ID,

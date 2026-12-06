@@ -4,6 +4,8 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Literal
 
+from citymind.ingestion.provider_calendar import provider_local_date
+
 from citymind.ingestion.observation_schema import (
     NormalizedAirQualityObservation,
 )
@@ -75,7 +77,15 @@ def assess_observation_freshness(
 
     if observation.measured_at is None:
 
-        if observation.observation_date > now.date():
+        calendar_date = now.date()
+
+        if observation.provider_id == "izmir_municipality":
+            calendar_date = provider_local_date(
+                observation.provider_id,
+                now,
+            )
+
+        if observation.observation_date > calendar_date:
             return FreshnessAssessment(
                 status="future",
                 age_seconds=None,
@@ -88,7 +98,7 @@ def assess_observation_freshness(
             status="unknown",
             age_seconds=None,
             eligible_for_historical_analysis=(
-                observation.observation_date < now.date()
+                observation.observation_date < calendar_date
             ),
             eligible_for_live_alert=False,
             reason="exact_measurement_time_unverified",

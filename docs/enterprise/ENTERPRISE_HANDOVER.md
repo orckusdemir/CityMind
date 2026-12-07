@@ -1531,3 +1531,132 @@ Required additional HTTP scenarios:
 
 Preserve existing approved persistence, runtime, evidence
 and synthetic-authority boundaries.
+
+---
+
+## 204.15 Work-in-Progress Handover
+
+Date: 2026-12-07
+
+Status: WIP BACKUP — NOT TECHNICALLY ACCEPTED.
+
+Accepted baseline:
+034119b5cd87b3ad7588d4e5e04e03d4c2f88fae
+
+Accepted checkpoint: checkpoint-204.14.
+
+### 204.15.1 API Security Inventory
+
+Read-only inventory completed.
+
+Verdict: READY_WITH_POLICY_DECISIONS.
+
+- 18 inventory route entries.
+- 11 protected API operations.
+- Nine authenticated read operations.
+- Two operator-only POST operations.
+- Viewer and operator roles.
+- X-API-Key authentication.
+- No confirmed static authorization bypass.
+- Actual protected HTTP verification remains required.
+
+### Owner-Approved Policy Decisions
+
+API-POL-01: RESOLVED.
+
+Viewer and operator may read shared investigation history
+through the existing list and detail endpoints.
+
+Investigation execution remains operator-only.
+
+No per-user ownership or tenant-isolation guarantee exists.
+
+Verification: 204.15.3 and 204.15.6.
+
+API-POL-02: RESOLVED FOR OFFLINE DEVELOPMENT.
+
+Existing documentation endpoints remain public in the
+supported offline development and demonstration scope.
+
+Production documentation exposure policy is deferred
+to 204.29.
+
+Verification: 204.15.3.
+
+### 204.15.2 API-Key Authentication and Configuration
+
+Implementation completed by Codex.
+
+Acceptance remains pending.
+
+New test files:
+
+- tests/unit/api_http_test_support.py
+- tests/unit/test_api_http_authentication.py
+
+New HTTP authentication cases: 25.
+
+Cases cover:
+
+- Missing, empty and incorrect API credentials.
+- Overlong and case-modified credentials.
+- Unsupported credential transport.
+- Viewer and operator credential acceptance.
+- Invalid and duplicate server key configuration.
+- Public health behavior under invalid configuration.
+- Expected security audit events.
+- Credential disclosure and domain-write isolation.
+
+Actual application routes and security dependencies
+remain in use.
+
+No production source or dependency changes.
+
+### Execution Evidence
+
+Last accepted full regression: 4296 passed in 25.54s.
+
+New full-suite collection: 4321 tests.
+
+New HTTP authentication cases passed: zero verified.
+
+Existing schema and startup checks: 4 passed in 6.50s.
+
+Codex sandbox limitations:
+
+- Socket-pair send failed with EPERM.
+- TestClient probe timed out.
+- HTTPX ASGITransport fallback did not complete health.
+
+No production defect was established by blocked probes.
+
+Collected tests must not be represented as passed tests.
+
+### Pending Acceptance Gates
+
+1. Owner targeted ASGI regression: 25 cases.
+2. Owner full offline regression: 4321 expected cases.
+3. Exact tested-source identity verification.
+4. Independent Claude Code review.
+5. Required hardening, if identified.
+6. Accepted handover and checkpoint creation.
+
+### External References
+
+- /workspaces/CityMind_204_15_1_Inventory.md
+- /workspaces/CityMind_204_15_2_Implementation.md
+
+### Current Enterprise Status
+
+- 204.13: closed.
+- 204.14: closed within planned offline scope.
+- 204.15.1: inventory technically accepted.
+- 204.15.2: implementation complete, verification pending.
+- ENG-001: partially remediated, open.
+- ENG-002: open.
+- Enterprise roadmap: 2 of 20 completed.
+- Production readiness: not established.
+- Enterprise maturity scores: not reassessed.
+
+This backup is a recovery snapshot, not an accepted
+security checkpoint.

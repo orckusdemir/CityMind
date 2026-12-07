@@ -373,3 +373,119 @@ container startup, runtime recovery, deployed security,
 and production telemetry require separate verification.
 
 No new enterprise maturity score has been assigned.
+
+---
+
+## 204.14.1 Characterization Closure
+
+Date: 2026-12-07
+
+### Implementation
+
+- Stage 204.14.1: characterization tests implemented.
+- Task 204.14.1A: independent review hardening implemented.
+- Primary issue: ENG-001 (P0), remains open.
+- Production source modifications: none.
+- New dependencies: none.
+
+New test module:
+
+tests/unit/test_evidence_loop_characterization.py
+
+- Final size: 611 lines.
+- Initial characterization cases: 23.
+- Additional temporal boundary cases: 12.
+- Total new cases: 35.
+
+### Executed Regression Evidence
+
+- Original protected baseline: 4120 passed.
+- Initial targeted execution: 30 passed.
+- Initial owner regression: 4143 passed.
+- Hardened targeted execution: 42 passed in 3.70s.
+- Final owner offline regression:
+  4155 passed in 22.88s.
+- Failed tests: 0.
+- Dependency compatibility: PASS.
+
+Final regression used a disposable working copy,
+temporary HOME, disabled external telemetry,
+and an isolated network namespace.
+
+Codex sandbox blocked local socket-pair writes.
+The owner completed full regression in the normal
+Codespaces terminal under network isolation.
+
+### Independent Claude Code Review
+
+Verdict: APPROVED_WITH_NON_BLOCKING_FINDINGS.
+
+The review covered the initial 521-line implementation.
+
+- P0: 0.
+- P1: 0.
+- P2: 2.
+- P3: 5.
+
+Subsequent Task 204.14.1A addressed:
+
+- P2-1: temporal admission boundary coverage.
+- P2-2: normal and historical persistence assertions.
+- P3-1: temporary API history characterization.
+- P3-2: provider sentinel documentation.
+- P3-3: side-effect spy documentation.
+
+The final 611-line revision passed owner regression.
+It was not independently re-reviewed by Claude.
+
+Deferred:
+
+- P3-4: invalid initial evidence graph routing,
+  assigned to 204.14.2.
+- P3-5: API deadline response coverage,
+  assigned to 204.15.
+
+### Preserved Safety Contracts
+
+- Independent physical evidence remains mandatory
+  for fresh elevated investigation sufficiency.
+- Modeled weather cannot establish corroboration.
+- Same-source historical readings cannot establish
+  independent physical corroboration.
+- Unresolved investigations remain fail-closed.
+- No incident, vector, proposal or action writes
+  are permitted for unresolved investigations.
+- Hard runtime limits remain sticky.
+- Default runtime budgets remain unchanged.
+
+### Observed Runtime Accounting
+
+- Normal and stale elevated graph: 7 steps.
+- Elevated safe stop: 7 steps and 2 tool calls.
+- Six-step cap: hard termination.
+- One-tool cap: hard termination.
+- Exact deadline: RuntimeDeadlineExceeded.
+
+### External Implementation Evidence
+
+- /workspaces/CityMind_204_14_1_Implementation.md
+- /workspaces/CityMind_204_14_1_Claude_Review.md
+- /workspaces/CityMind_204_14_1A_Implementation.md
+
+### Next Task
+
+204.14.2 - Deterministic Evidence State Machine.
+
+This is the first production source implementation.
+
+Preserve the accepted characterization baseline.
+Introduce explicit evidence admission, per-gap
+assessment, typed attempt outcomes, bounded
+replanning and terminal outcome semantics.
+
+Do not activate live providers or introduce
+synthetic physical-evidence authority.
+
+Independent physical evidence simulation belongs
+to 204.14.3. Safe-stop history persistence belongs
+to 204.14.4.

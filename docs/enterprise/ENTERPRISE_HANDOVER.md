@@ -195,3 +195,181 @@ before starting Stage 204.14.
 
 The latest checkpoint is a documentation checkpoint,
 not an enterprise production release.
+
+---
+
+## 204.13 Final Audit Closure
+
+Checkpoint date: 2026-12-07
+
+This section supersedes earlier audit progress counts
+and verification statuses in this handover.
+
+### Final Status
+
+- Stage 204.13: COMPLETED (static verification).
+- Verification subtasks: 10/10.
+- Original audit IDs reviewed: 39/39.
+- VERIFIED_STATIC: 33.
+- PARTIALLY_VERIFIED_STATIC: 5.
+- NOT_REPRODUCIBLE_STATIC: 1.
+- Deduplicated engineering issues: 22.
+- Remediated engineering issues: 0/22.
+- Production approval: NOT GRANTED.
+- Live provider activation: NOT AUTHORIZED.
+
+### Engineering Priority Distribution
+
+- P0: 3.
+- P1: 10.
+- P2: 6.
+- P3: 3.
+
+### Consolidated Engineering Backlog
+
+| ID | Engineering issue | Priority | Stage |
+|---|---|---|---|
+| ENG-001 | Evidence Loop Correctness | P0 | 204.14 |
+| ENG-002 | API Authorization | P0 | 204.15 |
+| ENG-003 | Docker and Release Integrity | P0 | 204.16 |
+| ENG-004 | Integrated Agent Execution | P1 | 204.17 |
+| ENG-005 | MCP Tool Contracts | P1 | 204.18 |
+| ENG-006 | Semantic Retrieval | P1 | 204.19 |
+| ENG-007 | Numeric Memory | P2 | 204.19 |
+| ENG-008 | LLM Grounding | P1 | 204.20 |
+| ENG-009 | AI Evaluation | P1 | 204.21-22 |
+| ENG-010 | Runtime and Failure Recovery | P1 | 204.23 |
+| ENG-011 | Persistence and Provenance | P1 | 204.24 |
+| ENG-012 | Observability and Correlation | P2 | 204.25 |
+| ENG-013 | Network and Provider Security | P1 | 204.26 |
+| ENG-014 | Supply Chain | P2 | 204.26 |
+| ENG-015 | Readiness | P2 | 204.27 |
+| ENG-016 | Admission and Rate Limiting | P2 | 204.27 |
+| ENG-017 | Portability | P2 | 204.18 |
+| ENG-018 | Data Governance | P1 | 204.29 |
+| ENG-019 | Production Authority | P1 | 204.29 |
+| ENG-020 | Architecture Simplification | P3 | 204.28 |
+| ENG-021 | Professional Documentation | P3 | 204.11 |
+| ENG-022 | Temporal Reproducibility | P3 | 204.22 |
+
+### Final Verification Reconciliation
+
+- CM-17 concerns quota, activation clock and origin trust.
+- CM-18 concerns production action authority.
+- CM-20 concerns incident idempotency and migrations.
+- CDX-05 requires deployment-specific trust verification.
+- CDX-06 is not reproducible in the current reachable
+  default graph topology. Reassess after new routes.
+- CDX-11 remains partially verified because internal
+  correlation exists without an end-to-end durable join.
+- CM-28 confirms a fixed fixture date, not an observed
+  stale-data failure.
+- Active-environment SDK inspection in 204.13.6
+  supersedes legacy-environment inspection in 204.13.3.
+
+### Protected Baseline
+
+- Branch: enterprise-improvement.
+- Protected tag: v0.9.0-pre-enterprise.
+- Protected source commit:
+  fdd700c45c21fcdf98c7edef4a4669ae1d791c24.
+- Previous documentation checkpoint:
+  f2ce6a11ff468f69a561dcc07a574dd5c948d1a0.
+- Source changes during Stage 204.13: none.
+- Python environment: .venv-multiprovider.
+- Historical offline regression: 4120 passed, 0 failed.
+- Historical regression duration: 30.08 seconds.
+- Dependency compatibility: PASS.
+- Disk available at closure: 6.8 GB.
+- No new regression was executed during static closure.
+
+### Audit Evidence and Backup
+
+Detailed reports are retained outside the repository:
+
+- /workspaces/CityMind_Claude_Enterprise_Audit.txt
+- /workspaces/CityMind_Codex_Enterprise_Audit.md
+- /workspaces/CityMind_204_13_2_Verification.md
+- /workspaces/CityMind_204_13_3_Verification.md
+- /workspaces/CityMind_204_13_4_Verification.md
+- /workspaces/CityMind_204_13_5_Verification.md
+- /workspaces/CityMind_204_13_6_Verification.md
+- /workspaces/CityMind_204_13_7_Verification.md
+- /workspaces/CityMind_204_13_8_Verification.md
+- /workspaces/CityMind_204_13_9_Verification.md
+- /workspaces/CityMind_204_13_10_Verification.md
+
+Authoritative consolidated remediation plan:
+ /workspaces/CityMind_204_13_10_Verification.md
+
+Checksum manifest:
+ /workspaces/CityMind_204_13_SHA256SUMS.txt
+
+All eleven audit report checksums passed.
+
+Backup location:
+ /workspaces/citymind-backups/checkpoint-204.13/
+
+The backup contains audit evidence, not a complete
+application, database, model or environment backup.
+Local downloaded archive verification remains an
+owner responsibility.
+
+### Next Stage: 204.14
+
+Evidence Loop and Replanning Engineering.
+
+Primary engineering issue: ENG-001.
+Supporting narrow history persistence slice: ENG-011.
+
+Planned implementation subtasks:
+
+1. 204.14.1 - Evidence Loop Characterization and
+   Behavioral Tests.
+2. 204.14.2 - Deterministic Evidence State Machine.
+3. 204.14.3 - Independent Evidence and Synthetic Replay.
+4. 204.14.4 - Safe-Stop History Persistence and Closure.
+
+Implementation requires explicit owner approval.
+
+### Mandatory Implementation Boundaries
+
+- Preserve deterministic decision authority.
+- Preserve independent physical evidence requirements.
+- Never treat synthetic evidence as verified physical data.
+- Do not promote unresolved investigations to incidents.
+- Keep synthetic replay isolated from production writers.
+- Do not enable live providers.
+- Keep Vienna and Barcelona live access blocked.
+- Preserve sticky runtime limits and human approval.
+- Do not increase default budgets without measured need.
+- Do not install dependencies without explicit approval.
+- Do not use paid APIs or create cloud resources.
+- Do not automatically commit or push.
+- Run relevant behavioral tests and offline regression.
+- Obtain independent read-only review for critical changes.
+
+### Working Method
+
+- ChatGPT: architecture, specifications and acceptance.
+- Codex: scoped implementation and authorized tests.
+- Claude Code: independent read-only technical review.
+- Owner: final approval, commits and pushes.
+
+Continue the established Codex JSONL-to-Markdown
+export method with stage-specific files outside
+the repository and restrictive file permissions.
+
+### Remaining Limitations
+
+Static audit completion does not mean remediation
+completion or production readiness.
+
+Authorized independent physical evidence and trusted
+primary sensor identity remain unavailable.
+
+Current legal rights, live model quality, actual
+container startup, runtime recovery, deployed security,
+and production telemetry require separate verification.
+
+No new enterprise maturity score has been assigned.

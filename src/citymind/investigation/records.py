@@ -11,6 +11,8 @@ from pydantic import (
     Field,
 )
 
+from citymind.investigation.state import EvidenceRecord
+
 
 class EvidenceSnapshot(BaseModel):
 
@@ -142,3 +144,26 @@ class InvestigationRecord(BaseModel):
 
     llm_enabled: Literal[False] = False
     live_alert_created: Literal[False] = False
+
+
+def snapshot_evidence(item: EvidenceRecord) -> EvidenceSnapshot:
+    """Project admitted evidence into the existing history format."""
+    payload = item["payload"]
+    fields = {}
+
+    if item["source"] == "Open-Meteo" and item["kind"] == "modeled_weather":
+        fields = {
+            "temperature_c": payload["temperature_c"],
+            "humidity_percent": payload["humidity_percent"],
+            "wind_speed_kmh": payload["wind_speed_kmh"],
+        }
+    elif item["source"] == "OpenAQ" and item["kind"] == "historical_measurements":
+        fields = {"pm25_value": payload["value"]}
+
+    return EvidenceSnapshot(
+        evidence_id=item["evidence_id"],
+        source=item["source"],
+        kind=item["kind"],
+        observed_at=item["observed_at"],
+        **fields,
+    )

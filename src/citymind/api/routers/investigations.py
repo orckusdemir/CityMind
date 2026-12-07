@@ -1,15 +1,23 @@
-from fastapi import Depends
-from citymind.api.security import require_operator
-
 """Controlled agentic investigation endpoint."""
 
+import logging
 import os
+import sqlite3
 
 from threading import BoundedSemaphore
+from uuid import UUID
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 
+from citymind.agents.coordinator import route_after_coordination
 from citymind.api.schemas import PM25Measurement
+from citymind.api.security import require_operator
+from citymind.investigation.records import InvestigationRecord, snapshot_evidence
+from citymind.investigation.repository import (
+    get_investigation,
+    list_investigations,
+    save_investigation,
+)
 from citymind.runtime.errors import RuntimeLimitExceeded
 
 
@@ -19,6 +27,85 @@ router = APIRouter(
 )
 
 _execution_slot = BoundedSemaphore(1)
+_logger = logging.getLogger(__name__)
+_HISTORY_ELIGIBLE_STOP_REASONS = frozenset({
+    "round_limit_reached", "evidence_limit_reached", "no_additional_source",
+})
+
+
+def _safe_stop_history_record(result: object) -> InvestigationRecord | None:
+    """Project a completed safe stop from the internal operational graph."""
+    if (
+        not isinstance(result, dict)
+        or route_after_coordination(result) != "investigate"
+        or result.get("decision") != "insufficient_evidence"
+        or result.get("investigation_status") != "insufficient"
+        or result.get("investigation_stop_reason") not in _HISTORY_ELIGIBLE_STOP_REASONS
+        or "incident_id" in result
+        or "memory_status" in result
+    ):
+        return None
+
+    from citymind.investigation.evaluator import assess_gaps, evaluate_initial_evidence
+    from citymind.investigation.reporting import investigation_stop_node
+
+    required = evaluate_initial_evidence(result).gaps
+    evidence = result.get("investigation_evidence")
+    if "independent_measurement" not in required or not isinstance(evidence, list):
+        return None
+
+    assessments = assess_gaps(required, evidence)
+    remaining = [gap for gap, status in assessments.items() if status != "resolved"]
+    if (
+        assessments["independent_measurement"] != "unavailable"
+        or result.get("investigation_gap_assessments") != assessments
+        or result.get("investigation_gaps") != remaining
+        or result.get("report") != investigation_stop_node(result)["report"]
+    ):
+        return None
+
+    report = result["report"]
+    investigation = report["investigation"]
+    return InvestigationRecord(
+        measurement_origin="user_supplied",
+        measurement_value=report["value"],
+        measured_at=result["quality_result"]["measured_at"],
+        status=investigation["status"],
+        rounds=investigation["rounds"],
+        decision=report["decision"],
+        severity=report["severity"],
+        data_status=report["data_status"],
+        stop_reason=investigation["stop_reason"],
+        attempted_sources=tuple(investigation["attempted_sources"]),
+        remaining_gaps=tuple(investigation["remaining_gaps"]),
+        evidence=tuple(snapshot_evidence(item) for item in evidence),
+        incident_id=None,
+    )
+
+
+def _safe_stop_history_receipt(result: object) -> dict[str, str]:
+    record = _safe_stop_history_record(result)
+    if record is None:
+        return {"history_status": "not_applicable"}
+
+    try:
+        history_id = save_investigation(record)
+    except (OSError, sqlite3.DatabaseError) as error:
+        if isinstance(error, OSError):
+            reason = "filesystem_error"
+        elif isinstance(error, sqlite3.OperationalError):
+            reason = "sqlite_operational_error"
+        elif type(error) is sqlite3.DatabaseError:
+            reason = "sqlite_database_error"
+        else:
+            raise
+
+        _logger.warning("Investigation history write unavailable (%s)", reason)
+        return {"history_status": "unavailable"}
+
+    if history_id != str(record.investigation_id):
+        raise RuntimeError("Unexpected investigation history receipt")
+    return {"history_status": "saved", "history_id": history_id}
 
 
 @router.post(
@@ -84,6 +171,7 @@ def run_investigation(measurement: PM25Measurement):
                 for key in public_fields
                 if key in result
             },
+            **_safe_stop_history_receipt(result),
         }
 
     except RuntimeLimitExceeded:
@@ -100,20 +188,6 @@ def run_investigation(measurement: PM25Measurement):
 
     finally:
         _execution_slot.release()
-
-
-# Read-only investigation history.
-
-import sqlite3
-
-from uuid import UUID
-
-from fastapi import Query
-
-from citymind.investigation.repository import (
-    get_investigation,
-    list_investigations,
-)
 
 
 @router.get("")

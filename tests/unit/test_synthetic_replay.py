@@ -13,6 +13,7 @@ import pytest
 
 from citymind.actions import executor, repository as actions
 from citymind.agents import graph, memory_node, proposal_node
+from citymind.api.routers import investigations
 from citymind.investigation import collector, evaluator, repository, service
 from citymind.investigation.controller import admit_candidates
 from citymind.investigation.fixture_comparison import (
@@ -237,6 +238,7 @@ def forbid_side_effects(monkeypatch, tmp_path):
         (proposal_node, "action_proposal_node"), (actions, "save_action_proposal"),
         (executor, "execute_approved_action"), (executor, "_persist_execution_result"),
         (repository, "save_investigation"), (service, "save_investigation"),
+        (investigations, "save_investigation"),
         (SecureHTTPClient, "__init__"), (socket.socket, "connect"),
     )
     spies = []
@@ -423,6 +425,16 @@ def test_simulation_result_is_rejected_at_operational_router(forbid_side_effects
     result = run_synthetic_replay(PRIMARY, (B,), weather=WEATHER, history=HISTORY)
     assert route_investigation_outcome(result) == "safe_stop"
     assert route_investigation_outcome(asdict(result)) == "safe_stop"
+
+
+def test_simulation_agreement_is_ineligible_for_api_history(forbid_side_effects):
+    result = run_synthetic_replay(PRIMARY, (B,), weather=WEATHER, history=HISTORY)
+    assert result.outcome == FixtureOutcome.AGREEMENT
+    assert result.context == FixtureContext(True, True)
+    for candidate in (result, asdict(result)):
+        assert investigations._safe_stop_history_receipt(candidate) == {
+            "history_status": "not_applicable",
+        }
 
 
 def test_operational_independent_gap_cannot_be_settled_by_source_matching(monkeypatch):

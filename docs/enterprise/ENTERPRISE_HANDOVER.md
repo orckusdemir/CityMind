@@ -1016,3 +1016,518 @@ Independent reviewer identified no prerequisite
 blocking 204.14.4.
 
 No new enterprise maturity score has been assigned.
+
+---
+
+## 204.14.4 Safe-Stop History Persistence Closure
+
+Date: 2026-12-07
+
+### Implementation Scope
+
+- Task 204.14.4: Safe-Stop History Persistence.
+- Task 204.14.4A: Persistence Review Hardening.
+- Primary issue: ENG-001, partially remediated and open.
+- Related persistence issue: ENG-011, deferred to 204.24.
+- Five modified tracked implementation and test files.
+- Cumulative implementation diff: 557 insertions, 68 deletions.
+- No new dependencies.
+- No database migrations.
+- No operational provider activation.
+- No request schema changes.
+- No authorization policy changes.
+- Existing graph and runtime limits preserved.
+
+### Modified Files
+
+- src/citymind/api/routers/investigations.py
+- src/citymind/investigation/records.py
+- src/citymind/investigation/service.py
+- tests/unit/test_evidence_loop_characterization.py
+- tests/unit/test_synthetic_replay.py
+
+### Previous Root Cause
+
+The operational graph ended unresolved investigations
+at the investigation_safe_stop node, before incident memory.
+
+The API returned the result without saving investigation
+history.
+
+The standalone cache CLI independently used the existing
+InvestigationRecord model and history repository.
+
+### Implemented Persistence Architecture
+
+Eligible completed operational API safe stops now create
+one investigation-history record using the existing
+InvestigationRecord and SQLite repository.
+
+The history eligibility boundary requires:
+
+- Assigned operational investigation.
+- Decision insufficient_evidence.
+- Investigation status insufficient.
+- Supported terminal stop reason.
+- Validated primary measurement.
+- Complete recomputed gap assessments.
+- Consistent remaining-gap projection.
+- Independent measurement unavailable.
+- Consistent safe-stop report.
+- No incident_id or memory_status key.
+
+Caller-provided decision, origin, authority or receipt
+claims cannot establish persistence eligibility.
+
+The existing request schema rejects extra fields.
+
+### Supported Stop Reasons
+
+- round_limit_reached.
+- evidence_limit_reached.
+- no_additional_source.
+
+The default elevated API path reaches round_limit_reached.
+
+The other two reasons were exercised through real operational
+graph runs with test-only investigation limits, followed by
+the actual internal history persistence boundary.
+
+No production default limit was increased.
+
+### Record and Provenance Contract
+
+- Existing schema version 1.
+- Investigation UUID.
+- UTC recorded_at.
+- Server-controlled measurement_origin=user_supplied.
+- Validated measurement value and observation time.
+- Investigation status and decision.
+- Severity and data status.
+- Collection rounds.
+- Stop reason.
+- Attempted source names.
+- Remaining unresolved gaps.
+- Admitted evidence snapshots.
+- incident_id=null.
+- LLM and live-alert flags false.
+
+The existing schema does not store the complete required-gap
+set, per-gap assessments, per-attempt reasons or full report.
+
+The record is an investigation-history entry, not a confirmed
+incident or verified physical sensor observation.
+
+### Public API Receipt Contract
+
+history_status=saved:
+
+- The existing repository save completed successfully.
+- Returned UUID matches the investigation record UUID.
+- history_id contains that UUID as a string.
+
+history_status=unavailable:
+
+- An expected persistence failure occurred.
+- The completed operational safe-stop result is preserved.
+- No history_id is returned.
+- No automatic retry occurs.
+
+history_status=not_applicable:
+
+- The returned graph result is outside the eligible scope.
+- No history save is attempted.
+- No history_id is returned.
+
+Existing memory_status and incident_id semantics are preserved.
+
+Hard graph runtime failures retain HTTP 503.
+Unexpected failures retain generic HTTP 500.
+
+### Executed SQLite Persistence Evidence
+
+A real eligible operational API investigation used:
+
+- PM2.5 value: 42 micrograms per cubic meter.
+- Measured at: 2025-01-15T11:45:00Z.
+- Weather context resolved.
+- Temporal context resolved.
+- Independent measurement unavailable.
+- Decision: insufficient_evidence.
+- Stop reason: round_limit_reached.
+
+The API attempted one history save.
+
+The returned history UUID matched an actual stored SQLite row
+and existing history list and detail handler results.
+
+The row retained user_supplied origin, null incident link,
+two collection rounds and four evidence snapshots.
+
+A separate cache CLI run created a distinct record with
+trusted_local_cache origin.
+
+The CLI snapshot projection was moved into records.py for
+shared use without changing its valid-evidence behavior.
+
+### Ineligible and Ordinary Results
+
+- Coordinator rejection: no history save.
+- Invalid initial evidence: no history save.
+- Hard graph runtime termination: no history save.
+- Synthetic replay: no production history save.
+- Normal API investigation: existing incident path preserved.
+- Historical API investigation: existing incident path preserved.
+
+Invalid initial evidence is excluded because the current
+durable model requires a validated primary measurement.
+
+### Transaction and Receipt Ambiguity
+
+A regression test committed a real SQLite history row and
+then simulated acknowledgement loss.
+
+The API returned unavailable, omitted history_id and made
+no retry. The committed row remained readable.
+
+Unavailable does not prove absence of a stored record.
+
+No exactly-once, deduplication or general idempotency
+guarantee is claimed.
+
+### Runtime Accounting
+
+Successful default elevated safe stop:
+
+- Seven graph steps.
+- Two collection tool calls.
+- Zero LLM calls.
+
+The graph runtime context is cleared before history save.
+
+History save is synchronous and runs outside the existing
+graph deadline while the API execution slot remains held.
+
+The slot is released in finally.
+
+No end-to-end persistence deadline is established.
+
+Existing hard runtime exceptions and sticky first-cause
+termination remain unchanged.
+
+### Initial Independent Production Review
+
+Verdict: APPROVED_WITH_NON_BLOCKING_FINDINGS.
+
+Findings:
+
+- P0: 0.
+- P1: 0.
+- P2: 1.
+- P3: 3.
+
+The reviewer found no reachable operational authority
+bypass, false receipt, synthetic production-history path
+or unresolved incident writer path.
+
+### 204.14.4A Review Hardening
+
+P2-1: Corrupt history database failure handling.
+
+Executed pre-fix reproduction:
+
+- Real completed operational safe stop.
+- One history save attempt against a temporary non-SQLite file.
+- Exact sqlite3.DatabaseError.
+- SQLite error code SQLITE_NOTADB.
+- Generic HTTP 500.
+- Completed safe-stop response lost.
+- No receipt.
+
+The defect was reproduced and corrected.
+
+Final expected storage failure classification:
+
+- OSError and subclasses.
+- sqlite3.OperationalError and subclasses.
+- Exact sqlite3.DatabaseError.
+
+ProgrammingError, IntegrityError and unsupported database
+exception subclasses retain generic unexpected-error handling.
+
+Record construction and receipt verification remain outside
+the expected storage-error catch.
+
+The real-file regression verifies preservation of the
+original report, unavailable status, no history receipt,
+one save attempt and unchanged invalid database bytes.
+
+No database repair, deletion or automatic retry was added.
+
+P3-1: Startup MCP import isolation.
+
+Eligibility evaluator and reporting imports are now lazy.
+
+Fresh-process tests verified import-time isolation at:
+
+- Investigation router.
+- Assembled API router.
+- citymind.main.
+
+None loads the MCP package or the two tested CityMind MCP
+modules through the corrected startup import path.
+
+MCP remains a declared dependency.
+Investigation execution can still load MCP modules.
+This is import-time isolation, not removal of MCP dependency.
+
+P3-2: Independent eligibility regression coverage.
+
+New isolated tests cover:
+
+- Unexpected incident_id.
+- Unexpected memory_status.
+- Incorrect remaining gaps with consistent report projection.
+
+Previous missing-assessment and missing-report tests remain.
+
+Actual configured graph outcomes exercise
+evidence_limit_reached and no_additional_source.
+
+Both persist real SQLite history rows with matching UUIDs,
+correct terminal reasons and null incident associations.
+
+P3-3: Bounded storage diagnostics.
+
+Expected storage failures emit one bounded warning:
+
+- filesystem_error.
+- sqlite_operational_error.
+- sqlite_database_error.
+
+No raw exception messages, paths, credentials, database
+contents or expected-error tracebacks are included.
+
+No external telemetry was introduced.
+
+### Final Focused Independent Review
+
+Verdict: APPROVED.
+
+New findings:
+
+- P0: 0.
+- P1: 0.
+- P2: 0.
+- P3: 0.
+
+All four previous 204.14.4 findings are closed.
+
+Required additional fixes: none.
+
+All nine final SHA-256 values matched at review start and end.
+
+All five modified files matched the owner regression copy.
+
+The other seven reviewed files were unchanged during
+204.14.4A hardening.
+
+Review conclusions are static with supplied execution evidence.
+
+No independent test, mutation or application execution
+was claimed.
+
+### Executed Regression Evidence
+
+- Previous accepted checkpoint: 4271 passed.
+- Initial targeted regression: 616 passed in 9.51s.
+- Initial owner full regression: 4286 passed in 24.32s.
+- Hardened targeted regression: 626 passed in 10.52s.
+- Final owner full regression: 4296 passed in 25.54s.
+- Net new tests in 204.14.4: 15.
+- Net new tests in 204.14.4A: 10.
+- Combined new tests: 25.
+- Failed tests: 0.
+- Dependency compatibility: PASS.
+- Final nine-file hash integrity: PASS.
+- Complete tracked source and test identity: PASS.
+
+Owner execution used a disposable working copy, clean HOME,
+isolated network namespace, disabled dotenv and telemetry,
+offline model flags and warnings treated as errors.
+
+Codex sandbox socket-pair send remains blocked by EPERM.
+The owner completed the full offline regression.
+
+The focused API persistence tests execute direct handlers.
+They do not establish real ASGI authentication or
+authorization coverage.
+
+### External Implementation and Review Evidence
+
+- /workspaces/CityMind_204_14_4_Implementation.md
+- /workspaces/CityMind_204_14_4_Claude_Review.md
+- /workspaces/CityMind_204_14_4A_Implementation.md
+- /workspaces/CityMind_204_14_4A_Claude_Review.md
+
+---
+
+## 204.14 Consolidated Closure
+
+Date: 2026-12-07
+
+Stage: Evidence Loop and Replanning Engineering.
+
+Technical status: completed within planned offline scope.
+
+All four planned implementation slices and their
+review-hardening revisions are accepted.
+
+### Completed Slices
+
+| Slice | Net new tests | Final full regression |
+|---|---:|---:|
+| 204.14.1 and 1A | 35 | 4155 |
+| 204.14.2 and 2A | 16 | 4171 |
+| 204.14.3 and 3A | 100 | 4271 |
+| 204.14.4 and 4A | 25 | 4296 |
+| Total | 176 | 4296 |
+
+Original protected baseline: 4120 passed.
+
+Final accepted regression: 4296 passed in 25.54s.
+
+Total test-count increase: 176, approximately 4.27 percent.
+
+Test-count growth is not an enterprise maturity score.
+
+### Consolidated Engineering Achievements
+
+- Evidence loop behavioral characterization.
+- Deterministic bounded collection and replanning.
+- Typed collection attempt outcomes.
+- Explicit per-gap assessments.
+- Evidence source and admission checks.
+- Duplicate and conflict rejection.
+- Terminal completeness at the operational graph router.
+- Immutable synthetic fixture identity registry.
+- Independent fixture comparison.
+- Exact arithmetic for fixture comparison.
+- Isolated bounded synthetic replay.
+- Synthetic-to-operational authority separation.
+- Durable eligible unresolved API investigation history.
+- Server-controlled measurement origin.
+- Nullable unresolved incident association.
+- Truthful history persistence receipts.
+- Expected storage failure isolation.
+- Commit acknowledgement ambiguity characterization.
+- Corrupt history database fail-safe response.
+- API startup import-time MCP isolation.
+- Bounded storage diagnostics.
+- Preserved normal, historical and CLI behavior.
+- Preserved hard runtime termination.
+
+### ENG-001 Remediation Disposition
+
+Issue: ENG-001.
+Original priority: P0.
+Status: PARTIALLY REMEDIATED, OPEN.
+
+Stage 204.14 delivers bounded deterministic evidence
+engineering and safe persistence within the offline scope.
+
+The following operational prerequisites remain missing:
+
+1. Authorized independent physical measurement source.
+2. Trusted operational primary sensor identity.
+3. Approved operational comparison policy.
+
+The real independent_measurement gap remains unavailable.
+
+Fresh elevated operational investigations therefore
+continue to terminate safely with insufficient evidence.
+
+Synthetic agreement provides no operational authority.
+
+No production readiness or physical corroboration
+certification is claimed.
+
+### Retained Limitations and Roadmap Ownership
+
+204.15:
+
+- Actual HTTP authentication and authorization.
+- Role matrix and endpoint access verification.
+- Rejected request side-effect isolation.
+
+204.18:
+
+- Broader MCP orchestration and dependency architecture.
+
+204.23:
+
+- End-to-end runtime budgeting.
+- History persistence outside graph deadline.
+- General runtime failure recovery.
+
+204.24:
+
+- General history and incident idempotency.
+- Transaction acknowledgement ambiguity.
+- Exactly-once semantics, if feasible and specified.
+- Database recovery and migration policy.
+- Complete durable provenance.
+- Standalone cache-service terminal-completeness
+  hardening to be reassessed.
+
+204.25:
+
+- Correlation identifiers.
+- Richer bounded diagnostics.
+- Failure tracing and observability.
+
+Earlier retained limitations:
+
+- Same-sensor diagnostic classification across streams.
+- Shared invalid-container and capacity reason code.
+- Partial collection conflict and read-failure summaries.
+
+### Enterprise Roadmap Status
+
+Upon successful checkpoint verification:
+
+- 204.13 Audit Findings Verification: closed.
+- 204.14 Evidence Loop and Replanning Engineering: closed
+  within the planned offline scope.
+- Enterprise improvement and release stages: 2 of 20.
+- Fully remediated original deduplicated engineering issues:
+  0 of 22.
+- ENG-001: partially remediated and open.
+
+No new enterprise maturity score has been assigned.
+
+### Next Stage
+
+204.15 - API Security and Authorization Testing.
+
+Primary issue:
+
+ENG-002, P0.
+
+Independent reviewer identified no outstanding technical
+prerequisite beyond checkpoint creation.
+
+Required additional HTTP scenarios:
+
+- Unauthenticated POST creates no history.
+- Viewer POST creates no history.
+- Extra authority fields fail validation and create no history.
+- Disabled investigations create no history.
+- Throttled requests create no history.
+- Busy execution-slot requests create no history.
+- Viewer history access matches the intended role policy.
+- Saved, unavailable and not_applicable history statuses
+  are represented correctly over real HTTP/ASGI requests.
+
+Preserve existing approved persistence, runtime, evidence
+and synthetic-authority boundaries.

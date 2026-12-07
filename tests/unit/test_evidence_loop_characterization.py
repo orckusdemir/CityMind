@@ -1,13 +1,19 @@
 """Characterize the deterministic evidence loop with synthetic local inputs."""
 
 import json
+import sqlite3
+import subprocess
+import sys
 from datetime import datetime, timedelta, timezone
 from enum import IntEnum
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock
+from uuid import UUID
 
 import pytest
 from fastapi import HTTPException
+from pydantic import ValidationError
 
 from citymind.actions import executor as action_executor, repository as actions
 from citymind.agents import graph, memory_node, proposal_node
@@ -15,14 +21,15 @@ from citymind.api.routers import investigations
 from citymind.api.schemas import PM25Measurement
 from citymind.audit import logger as audit_logger
 from citymind.ingestion import data_quality
-from citymind.investigation import collector, controller, normalizer, service
+from citymind.investigation import collector, controller, normalizer, repository, service
 from citymind.investigation.config import InvestigationLimits
 from citymind.investigation.reporting import route_investigation_outcome
-from citymind.memory import semantic_indexer
+from citymind.memory import indexer, semantic_indexer, semantic_store
 from citymind.memory.database import get_incident
 from citymind.network.client import SecureHTTPClient
 from citymind.runtime import budget, graph as runtime_graph
 from citymind.runtime.config import RuntimeLimits
+from citymind.runtime.context import get_active_budget
 from citymind.runtime.errors import (
     AgentStepLimitExceeded,
     RuntimeDeadlineExceeded,
@@ -164,12 +171,14 @@ def isolated_side_effects(monkeypatch, workspace):
         (graph, "persist_memory_node"),
         (memory_node, "save_incident"),
         (memory_node, "index_sqlite_incident"),
+        (indexer, "save_incident_vector"),
         (proposal_node, "action_proposal_node"),
         (actions, "save_action_proposal"),
         # Guard against future routing. Current graph paths never reach
         # either operation, so these spies exercise no denial policy.
         (action_executor, "execute_approved_action"),
         (semantic_indexer, "index_semantic_incident"),
+        (semantic_store, "save_semantic_document"),
         (SecureHTTPClient, "__init__"),
     )
     spies = []
@@ -850,8 +859,20 @@ def api_measurement(monkeypatch):
     return PM25Measurement(value=42.0, measured_at=MEASURED_AT)
 
 
-def test_api_and_cache_cli_diverge_on_history(
-    api_measurement, workspace, populated_cache, history_document, isolated_side_effects
+@pytest.fixture
+def history_save(monkeypatch):
+    def save_after_runtime(record):
+        assert get_active_budget() is None
+        return repository.save_investigation(record)
+
+    save = Mock(wraps=save_after_runtime)
+    monkeypatch.setattr(investigations, "save_investigation", save)
+    return save
+
+
+def test_api_and_cache_cli_save_separate_history_records(
+    api_measurement, workspace, populated_cache, history_document, isolated_side_effects,
+    history_save, runtime_trace,
 ):
     """Direct route calls leave ASGI middleware and authorization dependencies untested."""
     write_document(
@@ -865,14 +886,25 @@ def test_api_and_cache_cli_diverge_on_history(
 
     payload = investigations.run_investigation(api_measurement)
 
+    assert set(payload) == {
+        "execution_mode", "measurement_origin", "llm_enabled", "live_alert_created",
+        "result", "history_status", "history_id",
+    }
     assert payload["execution_mode"] == "offline"
     assert payload["measurement_origin"] == "user_supplied"
     assert payload["llm_enabled"] is payload["live_alert_created"] is False
     result = payload["result"]
-    assert result["decision"] == "insufficient_evidence"
+    assert set(result) == {
+        "coordination_status", "monitoring_status", "quality_result", "analysis",
+        "decision", "report", "investigation_status", "investigation_round",
+        "investigation_gaps", "investigation_stop_reason", "investigation_attempted_sources",
+        "investigation_evidence",
+    }
+    assert payload["history_status"] == "saved"
+    assert result["decision"] == result["report"]["decision"] == "insufficient_evidence"
     assert result["investigation_gaps"] == [INDEPENDENT]
     assert result["investigation_stop_reason"] == "round_limit_reached"
-    assert "incident_id" not in result
+    assert "incident_id" not in result and "memory_status" not in result
     expected_history_times = [MEASURED_AT - timedelta(hours=hours) for hours in (1, 2, 3)]
     # The cache includes the primary reading. Only earlier samples may count as history.
     assert [
@@ -881,14 +913,48 @@ def test_api_and_cache_cli_diverge_on_history(
         if item["kind"] == "historical_measurements"
     ] == expected_history_times
 
-    # Empty API history is a temporary baseline until safe-stop persistence in 204.14.4.
-    assert not (workspace / "history.db").exists()
-    assert investigations.investigation_history(limit=20) == {"count": 0, "investigations": []}
+    history_save.assert_called_once()
+    assert_usage(runtime_trace, steps=7, tools=2)
+    assert (workspace / "history.db").is_file()
+    api_id = UUID(payload["history_id"])
+    api_record = repository.get_investigation(api_id)
+    assert api_record is not None
+    assert api_record == history_save.call_args.args[0]
+    assert api_record.investigation_id == api_id
+    assert api_record.measurement_origin == "user_supplied"
+    assert api_record.measurement_value == 42.0 and api_record.measured_at == MEASURED_AT
+    assert api_record.incident_id is None
+    assert api_record.severity == result["report"]["severity"] == "high"
+    assert api_record.data_status == result["report"]["data_status"] == "fresh"
+    assert api_record.llm_enabled is api_record.live_alert_created is False
+    summary = result["report"]["investigation"]
+    assert api_record.status == summary["status"] == "insufficient"
+    assert api_record.rounds == summary["rounds"] == 2
+    assert api_record.stop_reason == summary["stop_reason"] == "round_limit_reached"
+    assert api_record.decision == result["report"]["decision"]
+    assert api_record.attempted_sources == tuple(summary["attempted_sources"]) == tuple(SOURCES)
+    assert api_record.remaining_gaps == tuple(summary["remaining_gaps"]) == (INDEPENDENT,)
+    assert [item.evidence_id for item in api_record.evidence] == [
+        item["evidence_id"] for item in summary["evidence"]
+    ]
+    modeled, *history_samples = api_record.evidence
+    assert (modeled.temperature_c, modeled.humidity_percent, modeled.wind_speed_kmh) == (14, 63, 8)
+    assert [item.pm25_value for item in history_samples] == [41, 41, 41]
+    assert [item.observed_at for item in history_samples] == expected_history_times
+    api_snapshot = api_record.model_dump(mode="json")
+    assert investigations.investigation_details(api_id) == api_snapshot
+    assert investigations.investigation_history(limit=20) == {
+        "count": 1, "investigations": [api_snapshot],
+    }
 
     record = service.investigate_latest_measurement()
 
+    history_save.assert_called_once()
+    assert record.investigation_id != api_id
     history = investigations.investigation_history(limit=20)
-    assert history == {"count": 1, "investigations": [record.model_dump(mode="json")]}
+    assert history == {
+        "count": 2, "investigations": [record.model_dump(mode="json"), api_snapshot],
+    }
     assert investigations.investigation_details(record.investigation_id) == history["investigations"][0]
     assert record.measurement_origin == "trusted_local_cache"
     assert record.measurement_value == 42.0
@@ -906,6 +972,339 @@ def test_api_and_cache_cli_diverge_on_history(
     assert [item.evidence_id for item in record.evidence] == [
         item["evidence_id"] for item in result["investigation_evidence"]
     ]
+
+
+def test_api_persists_safe_stop_with_open_context(
+    api_measurement, cache, history_save, isolated_side_effects,
+):
+    payload = investigations.run_investigation(api_measurement)
+
+    history_save.assert_called_once()
+    assert payload["history_status"] == "saved"
+    stored = repository.get_investigation(payload["history_id"])
+    assert stored.measurement_origin == "user_supplied"
+    assert stored.incident_id is None
+    assert stored.remaining_gaps == tuple(ALL_GAPS)
+    assert stored.attempted_sources == tuple(SOURCES)
+    assert stored.evidence == ()
+    assert stored.decision == payload["result"]["decision"] == "insufficient_evidence"
+
+
+@pytest.mark.parametrize(
+    "module", [
+        "citymind.api.routers.investigations", "citymind.api.router", "citymind.main",
+    ],
+)
+def test_api_startup_import_does_not_load_mcp(module, workspace):
+    source = Path(__file__).resolve().parents[2] / "src"
+    result = subprocess.run(
+        [
+            sys.executable, "-W", "error", "-c",
+            "import importlib, sys\n"
+            "importlib.import_module(sys.argv[1])\n"
+            "loaded = {name for name in sys.modules if name.partition('.')[0] == 'mcp' "
+            "or name in ('citymind.agents.mcp_investigation', 'citymind.mcp.client')}\n"
+            "assert not loaded, sorted(loaded)\n",
+            module,
+        ],
+        env={
+            "HOME": str(workspace),
+            "PYTHONPATH": str(source),
+            "PYTHON_DOTENV_DISABLED": "1",
+            "PYTHONDONTWRITEBYTECODE": "1",
+            "CITYMIND_API_INVESTIGATIONS_ENABLED": "false",
+            "CITYMIND_OBSERVABILITY_ENABLED": "false",
+            "ANONYMIZED_TELEMETRY": "False",
+            "HF_HUB_DISABLE_TELEMETRY": "1",
+            "HF_HUB_OFFLINE": "1",
+            "HF_DATASETS_OFFLINE": "1",
+            "TRANSFORMERS_OFFLINE": "1",
+        },
+        cwd=workspace,
+        capture_output=True,
+        text=True,
+        timeout=15,
+    )
+    assert result.returncode == 0, result.stderr
+
+
+@pytest.mark.parametrize(
+    "failure, reason",
+    [("filesystem", "filesystem_error"), ("sqlite", "sqlite_operational_error")],
+)
+def test_api_expected_history_failure_preserves_safe_stop(
+    failure, reason, api_measurement, populated_cache, workspace, monkeypatch, caplog, history_save,
+    isolated_side_effects, runtime_trace,
+):
+    if failure == "filesystem":
+        blocked_parent = workspace / "existing-file"
+        blocked_parent.touch()
+        monkeypatch.setenv("CITYMIND_INVESTIGATION_DB_PATH", str(blocked_parent / "history.db"))
+    else:
+        connect = Mock(side_effect=sqlite3.OperationalError("private database path"))
+        monkeypatch.setattr(repository.sqlite3, "connect", connect)
+
+    payload = investigations.run_investigation(api_measurement)
+
+    history_save.assert_called_once()
+    assert_usage(runtime_trace, steps=7, tools=2)
+    if failure == "sqlite":
+        connect.assert_called_once_with(workspace / "history.db")
+    assert payload["history_status"] == "unavailable"
+    assert "history_id" not in payload
+    result = payload["result"]
+    assert result["decision"] == result["report"]["decision"] == "insufficient_evidence"
+    assert result["report"]["investigation"]["remaining_gaps"] == [INDEPENDENT]
+    assert result["report"]["investigation"]["stop_reason"] == "round_limit_reached"
+    assert result["report"]["investigation"]["evidence"] == result["investigation_evidence"]
+    assert "incident_id" not in result
+    assert "private database path" not in str(payload)
+    records = [record for record in caplog.records if record.name == investigations.__name__]
+    (warning,) = records
+    assert warning.getMessage() == f"Investigation history write unavailable ({reason})"
+    assert warning.exc_info is None
+    assert "private database path" not in caplog.text
+    assert str(workspace) not in caplog.text
+    # Both selected failure seams occur before the history insert.
+    assert investigations.investigation_history(limit=20) == {"count": 0, "investigations": []}
+
+
+def test_api_corrupt_history_file_preserves_safe_stop_and_original_bytes(
+    api_measurement, populated_cache, workspace, monkeypatch, caplog, history_save,
+    isolated_side_effects, runtime_trace,
+):
+    path = workspace / "history.db"
+    original = b"private test content, not a SQLite database"
+    path.write_bytes(original)
+    reports = []
+    stop_node = graph.investigation_stop_node
+
+    def capture_safe_stop(state):
+        terminal = stop_node(state)
+        reports.append(terminal["report"])
+        return terminal
+
+    monkeypatch.setattr(graph, "investigation_stop_node", capture_safe_stop)
+
+    payload = investigations.run_investigation(api_measurement)
+
+    history_save.assert_called_once()
+    assert_usage(runtime_trace, steps=7, tools=2)
+    assert payload["history_status"] == "unavailable"
+    assert "history_id" not in payload
+    result = payload["result"]
+    assert result["decision"] == "insufficient_evidence"
+    (report,) = reports
+    assert result["report"] == report
+    assert report["investigation"]["stop_reason"] == "round_limit_reached"
+    assert report["investigation"]["remaining_gaps"] == [INDEPENDENT]
+    assert "incident_id" not in result
+    assert path.read_bytes() == original
+    records = [record for record in caplog.records if record.name == investigations.__name__]
+    (warning,) = records
+    assert warning.getMessage() == "Investigation history write unavailable (sqlite_database_error)"
+    assert warning.exc_info is None
+    assert original.decode() not in caplog.text
+    assert "file is not a database" not in caplog.text
+    assert str(workspace) not in caplog.text
+
+
+def test_api_history_failure_after_commit_does_not_retry_or_issue_receipt(
+    api_measurement, populated_cache, history_save, isolated_side_effects,
+):
+    def save_then_fail(record):
+        repository.save_investigation(record)
+        raise OSError("private acknowledgement failure")
+
+    history_save.side_effect = save_then_fail
+    payload = investigations.run_investigation(api_measurement)
+
+    history_save.assert_called_once()
+    assert payload["history_status"] == "unavailable"
+    assert "history_id" not in payload
+    assert payload["result"]["decision"] == "insufficient_evidence"
+    assert repository.list_investigations() == [history_save.call_args.args[0]]
+
+
+@pytest.mark.parametrize(
+    "failure",
+    [
+        pytest.param(sqlite3.ProgrammingError("private programming error"), id="programming_error"),
+        pytest.param(sqlite3.IntegrityError("private constraint error"), id="integrity_error"),
+        pytest.param(None, id="wrong_receipt"),
+    ],
+)
+def test_api_unexpected_history_error_keeps_existing_server_error(
+    failure, api_measurement, populated_cache, history_save, isolated_side_effects,
+):
+    if failure is not None:
+        history_save.side_effect = failure
+    else:
+        history_save.return_value = str(UUID(int=1))
+
+    with pytest.raises(HTTPException) as exc:
+        investigations.run_investigation(api_measurement)
+
+    history_save.assert_called_once()
+    assert exc.value.status_code == 500
+    assert exc.value.detail == "Investigation execution failed"
+    assert investigations.investigation_history(limit=20) == {"count": 0, "investigations": []}
+
+
+def test_api_schema_rejects_caller_authority_claims(api_measurement, history_save):
+    with pytest.raises(ValidationError) as exc:
+        PM25Measurement.model_validate({
+            **api_measurement.model_dump(),
+            "measurement_origin": "synthetic",
+            "investigation_status": "sufficient",
+            "history_status": "saved",
+            "history_id": str(UUID(int=1)),
+        })
+
+    assert {error["loc"] for error in exc.value.errors()} == {
+        ("measurement_origin",), ("investigation_status",), ("history_status",), ("history_id",),
+    }
+    assert {error["type"] for error in exc.value.errors()} == {"extra_forbidden"}
+    history_save.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "path", ["coordinator_rejected", "invalid_initial_evidence"],
+)
+def test_api_does_not_save_unvalidated_input(
+    path, api_measurement, populated_cache, monkeypatch, history_save, isolated_side_effects,
+    runtime_trace,
+):
+    class NumericReading(IntEnum):
+        ELEVATED = 42
+
+    # Inject after API validation to exercise both real graph rejection boundaries.
+    value = "42" if path == "coordinator_rejected" else NumericReading.ELEVATED
+    monkeypatch.setattr(PM25Measurement, "to_core_measurement", lambda self: measurement(value))
+
+    payload = investigations.run_investigation(api_measurement)
+
+    assert payload["history_status"] == "not_applicable"
+    assert "history_id" not in payload
+    if path == "coordinator_rejected":
+        assert payload["result"] == {"coordination_status": "rejected"}
+        assert_usage(runtime_trace, steps=1, tools=0, sources=[])
+    else:
+        result = payload["result"]
+        assert result["decision"] == "insufficient_evidence"
+        assert result["investigation_stop_reason"] == "invalid_initial_evidence"
+        assert result["investigation_gaps"] == ["validated_initial_evidence"]
+        assert_usage(runtime_trace, steps=5, tools=0, sources=[])
+    history_save.assert_not_called()
+    assert investigations.investigation_history(limit=20) == {"count": 0, "investigations": []}
+
+
+@pytest.mark.parametrize(
+    "value, measured_at, decision",
+    [
+        pytest.param(10.0, MEASURED_AT, "no_action_required", id="normal"),
+        pytest.param(42.0, NOW - timedelta(hours=25), "historical_analysis_only", id="historical"),
+    ],
+)
+def test_api_ordinary_results_only_keep_incident_memory(
+    value, measured_at, decision, workspace, api_measurement, history_save, runtime_trace,
+):
+    payload = investigations.run_investigation(PM25Measurement(value=value, measured_at=measured_at))
+
+    assert payload["history_status"] == "not_applicable"
+    assert "history_id" not in payload
+    result = payload["result"]
+    assert result["decision"] == result["report"]["decision"] == decision
+    assert result["memory_status"] == "saved"
+    incident_id = result["incident_id"]
+    assert type(incident_id) is int and incident_id > 0
+    incident = get_incident(incident_id, db_path=workspace / "citymind_test_incidents.db")
+    assert incident["measurement_value"] == value
+    assert incident["measured_at"] == measured_at.isoformat()
+    assert incident["decision"] == decision
+    assert_usage(runtime_trace, steps=7, tools=0, sources=[])
+    history_save.assert_not_called()
+    assert investigations.investigation_history(limit=20) == {"count": 0, "investigations": []}
+
+
+@pytest.mark.parametrize(
+    "invalid", ["assessment_set", "missing_report", "incident_id", "memory_status", "remaining_gaps"],
+)
+def test_api_history_boundary_rejects_incomplete_terminal_state(
+    invalid, populated_cache, history_save, isolated_side_effects,
+):
+    workflow = graph.build_citymind_graph(enable_replanning=True, raw_directory=populated_cache)
+    result = workflow.invoke({"measurement": measurement()})
+    assert investigations._safe_stop_history_record(result) is not None
+
+    if invalid == "assessment_set":
+        result["investigation_gap_assessments"].pop(INDEPENDENT)
+    elif invalid == "missing_report":
+        result.pop("report")
+    elif invalid == "incident_id":
+        result["incident_id"] = 1
+    elif invalid == "memory_status":
+        result["memory_status"] = "saved"
+    else:
+        assert result["investigation_gaps"] == [INDEPENDENT]
+        assert result["investigation_gap_assessments"][TEMPORAL] == "resolved"
+        result["investigation_gaps"] = [INDEPENDENT, TEMPORAL]
+        # Keep the report consistent so only the recomputed gap check rejects it.
+        result["report"]["investigation"]["remaining_gaps"] = [INDEPENDENT, TEMPORAL]
+
+    if invalid != "missing_report":
+        assert result["report"] == graph.investigation_stop_node(result)["report"]
+    assert investigations._safe_stop_history_receipt(result) == {"history_status": "not_applicable"}
+    history_save.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "limits, stop_reason, remaining, sources",
+    [
+        pytest.param(
+            InvestigationLimits(max_evidence_records=1), "evidence_limit_reached",
+            [INDEPENDENT, TEMPORAL], ["weather"], id="evidence-cap",
+        ),
+        pytest.param(
+            InvestigationLimits(max_rounds=3), "no_additional_source",
+            [INDEPENDENT], SOURCES, id="sources-exhausted",
+        ),
+    ],
+)
+def test_api_history_boundary_accepts_configured_graph_safe_stops(
+    limits, stop_reason, remaining, sources, populated_cache, history_document, history_save,
+    isolated_side_effects,
+):
+    history_document["data"]["results"] = history_document["data"]["results"][:1]
+    write_document(populated_cache, "openaq_pm25_synthetic.json", history_document)
+    workflow = graph.build_citymind_graph(
+        enable_replanning=True, raw_directory=populated_cache, investigation_limits=limits,
+    )
+    result = workflow.invoke({"measurement": measurement()})
+
+    assert result["decision"] == "insufficient_evidence"
+    assert result["investigation_stop_reason"] == stop_reason
+    assert result["investigation_gap_assessments"] == {
+        INDEPENDENT: "unavailable",
+        WEATHER: "resolved",
+        TEMPORAL: "open" if TEMPORAL in remaining else "resolved",
+    }
+    assert result["investigation_gaps"] == remaining
+    assert result["investigation_attempted_sources"] == sources
+    evidence = result["investigation_evidence"]
+    assert [(item["source"], item["kind"]) for item in evidence] == [
+        ("Open-Meteo", "modeled_weather"), ("OpenAQ", "historical_measurements"),
+    ][:len(sources)]
+
+    receipt = investigations._safe_stop_history_receipt(result)
+
+    history_save.assert_called_once()
+    assert receipt["history_status"] == "saved"
+    stored = repository.get_investigation(receipt["history_id"])
+    assert stored == history_save.call_args.args[0]
+    assert stored.stop_reason == stop_reason
+    assert stored.remaining_gaps == tuple(remaining)
+    assert stored.incident_id is None
 
 
 def test_proposal_check_explicitly_skips_unresolved_decision(tmp_path, monkeypatch):
@@ -951,7 +1350,7 @@ def test_exact_step_and_tool_capacity_delivers_safe_stop(
 )
 def test_hard_budget_limits_surface_as_api_failure(
     api_measurement, populated_cache, monkeypatch, workspace, runtime_trace,
-    isolated_side_effects, step_limit, tool_limit, error, tools
+    isolated_side_effects, history_save, step_limit, tool_limit, error, tools,
 ):
     monkeypatch.setenv("CITYMIND_MAX_AGENT_STEPS", str(step_limit))
     monkeypatch.setenv("CITYMIND_MAX_TOOL_CALLS", str(tool_limit))
@@ -974,11 +1373,14 @@ def test_hard_budget_limits_surface_as_api_failure(
     ]
     (limit_event,) = [event for event in events if event["event_type"] == "runtime.limit_exceeded"]
     assert limit_event["metadata"]["error_code"] == error.code
+    history_save.assert_not_called()
     assert not (workspace / "history.db").exists()
 
 
+@pytest.mark.parametrize("entry", ["graph", "api"])
 def test_deadline_at_exact_boundary_interrupts_second_collection(
-    populated_cache, monkeypatch, runtime_trace, isolated_side_effects
+    entry, api_measurement, populated_cache, monkeypatch, runtime_trace, isolated_side_effects,
+    history_save, workspace,
 ):
     clock = SimpleNamespace(monotonic=Mock(return_value=100.0))
     monkeypatch.setattr(budget, "time", clock)
@@ -990,11 +1392,20 @@ def test_deadline_at_exact_boundary_interrupts_second_collection(
         return read(source, **kwargs)
 
     monkeypatch.setattr(collector, "read_source_records", read_at_deadline)
-    workflow = graph.build_citymind_graph(enable_replanning=True, raw_directory=populated_cache)
-
-    with pytest.raises(RuntimeDeadlineExceeded):
-        workflow.invoke({"measurement": measurement()})
+    if entry == "api":
+        with pytest.raises(HTTPException) as exc:
+            investigations.run_investigation(api_measurement)
+        assert exc.value.status_code == 503
+        assert exc.value.detail == "Investigation runtime limit reached"
+    else:
+        workflow = graph.build_citymind_graph(enable_replanning=True, raw_directory=populated_cache)
+        with pytest.raises(RuntimeDeadlineExceeded):
+            workflow.invoke({"measurement": measurement()})
 
     runtime_budget = assert_usage(runtime_trace, steps=6, tools=1, error=RuntimeDeadlineExceeded)
     assert runtime_budget.elapsed_seconds() == 60.0
     assert runtime_budget.deadline_expired
+    with pytest.raises(RuntimeDeadlineExceeded):
+        runtime_budget.consume_tool_call()
+    history_save.assert_not_called()
+    assert not (workspace / "history.db").exists()

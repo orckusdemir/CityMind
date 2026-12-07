@@ -45,9 +45,19 @@ def investigation_stop_node(state):
 def route_investigation_outcome(state):
     """Prevent unresolved investigations from authorizing actions."""
 
-    status = state["investigation_status"]
+    outcome = (
+        state["investigation_status"], state["investigation_stop_reason"],
+    )
 
-    if status not in ("sufficient", "not_required"):
+    assessments = state["investigation_gap_assessments"]
+    if state["investigation_gaps"]:
+        return "safe_stop"
+    if assessments:
+        if outcome != ("sufficient", "evidence_sufficient") or any(
+            status != "resolved" for status in assessments.values()
+        ):
+            return "safe_stop"
+    elif outcome != ("not_required", "investigation_not_required"):
         return "safe_stop"
 
     if state["quality_result"]["data_status"] != "fresh":

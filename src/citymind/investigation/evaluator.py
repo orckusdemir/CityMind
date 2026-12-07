@@ -1,11 +1,14 @@
 """Deterministic assessment of investigation needs."""
 
+from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Literal
 
 from citymind.agents.evidence import (
     build_investigation_evidence,
 )
+from citymind.investigation.planner import EVIDENCE_SOURCES
+from citymind.investigation.state import EvidenceGap, EvidenceRecord, GapStatus
 
 
 @dataclass(frozen=True, slots=True)
@@ -16,7 +19,7 @@ class EvidenceAssessment:
         "sufficient",
     ]
 
-    gaps: tuple[str, ...]
+    gaps: tuple[EvidenceGap, ...]
     reason: str
 
 
@@ -60,3 +63,24 @@ def evaluate_initial_evidence(
         ),
         reason="Additional environmental evidence required",
     )
+
+
+def assess_gaps(
+    required_gaps: Iterable[EvidenceGap],
+    admitted: list[EvidenceRecord],
+) -> dict[EvidenceGap, GapStatus]:
+    """Assess each required gap against admitted evidence and current capabilities."""
+
+    assessments: dict[EvidenceGap, GapStatus] = {
+        gap: "open" for gap in required_gaps
+    }
+
+    if "independent_measurement" in assessments:
+        # This stage has no authorized independent physical evidence capability.
+        assessments["independent_measurement"] = "unavailable"
+
+    for source in EVIDENCE_SOURCES.values():
+        if source.gap in assessments and any(source.matches(item) for item in admitted):
+            assessments[source.gap] = "resolved"
+
+    return assessments

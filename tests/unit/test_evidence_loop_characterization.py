@@ -2,6 +2,7 @@
 
 import json
 from datetime import datetime, timedelta, timezone
+from enum import IntEnum
 from types import SimpleNamespace
 from unittest.mock import Mock
 
@@ -16,6 +17,7 @@ from citymind.audit import logger as audit_logger
 from citymind.ingestion import data_quality
 from citymind.investigation import collector, controller, normalizer, service
 from citymind.investigation.config import InvestigationLimits
+from citymind.investigation.reporting import route_investigation_outcome
 from citymind.memory import semantic_indexer
 from citymind.memory.database import get_incident
 from citymind.network.client import SecureHTTPClient
@@ -215,6 +217,8 @@ def test_replanning_preserves_ordinary_decision(
     assert result["investigation_gaps"] == result["investigation_evidence"] == []
     assert result["investigation_round"] == 0
     assert result["investigation_attempted_sources"] == []
+    assert result["investigation_attempts"] == []
+    assert result["investigation_gap_assessments"] == {}
     assert_usage(runtime_trace, steps=7, tools=0, sources=[])
 
     assert result["memory_status"] == "saved"
@@ -241,12 +245,63 @@ def test_invalid_initial_evidence_stops_the_controller(populated_cache, runtime_
         "investigation_status": "insufficient",
         "investigation_round": 0,
         "investigation_evidence": [],
+        "investigation_attempts": [],
         "investigation_attempted_sources": [],
+        "investigation_gap_assessments": {"validated_initial_evidence": "open"},
         "investigation_gaps": ["validated_initial_evidence"],
         "investigation_stop_reason": "invalid_initial_evidence",
     }
     assert controller.route_investigation(result) == "finish"
     runtime_trace[1].assert_not_called()
+
+
+def test_invalid_initial_evidence_routes_to_real_graph_safe_stop(
+    populated_cache, runtime_trace, isolated_side_effects,
+):
+    class NumericReading(IntEnum):
+        ELEVATED = 42
+
+    # The graph's Python measurement input accepts an int subclass. The
+    # evidence validator requires an exact built-in numeric type.
+    workflow = graph.build_citymind_graph(
+        enable_replanning=True, enable_actions=True, raw_directory=populated_cache,
+    )
+    updates = list(workflow.stream(
+        {"measurement": measurement(NumericReading.ELEVATED)}, stream_mode="updates",
+    ))
+
+    assert [next(iter(update)) for update in updates] == [
+        "coordinator", "monitoring", "investigation", "evidence_initialization",
+        "investigation_safe_stop",
+    ]
+    terminal = updates[-1]["investigation_safe_stop"]
+    assert terminal["decision"] == "insufficient_evidence"
+    assert terminal["report"]["live_alert_created"] is False
+    assert terminal["report"]["investigation"] == {
+        "status": "insufficient",
+        "rounds": 0,
+        "stop_reason": "invalid_initial_evidence",
+        "attempted_sources": [],
+        "remaining_gaps": ["validated_initial_evidence"],
+        "evidence": [],
+    }
+    assert_usage(runtime_trace, steps=5, tools=0, sources=[])
+
+
+def test_malformed_measurement_is_rejected_before_evidence_initialization(
+    populated_cache, runtime_trace, isolated_side_effects,
+):
+    workflow = graph.build_citymind_graph(
+        enable_replanning=True, enable_actions=True, raw_directory=populated_cache,
+    )
+
+    result = workflow.invoke({"measurement": measurement("42")})
+
+    assert result["coordination_status"] == "rejected"
+    assert result["assigned_task"] == "reject_invalid_measurement"
+    assert "investigation_status" not in result
+    assert "decision" not in result
+    assert_usage(runtime_trace, steps=1, tools=0, sources=[])
 
 
 @pytest.mark.parametrize("value,severity", [(25.0, "review"), (42.0, "high")])
@@ -271,11 +326,17 @@ def test_elevated_graph_settles_context_and_bypasses_authority_nodes(
     initial = updates[3]["evidence_initialization"]
     assert initial["investigation_status"] == "insufficient"
     assert initial["investigation_gaps"] == ALL_GAPS
+    assert initial["investigation_gap_assessments"] == {
+        INDEPENDENT: "unavailable", WEATHER: "open", TEMPORAL: "open",
+    }
     assert initial["investigation_attempted_sources"] == []
     assert initial["investigation_stop_reason"] is None
 
     weather = updates[4]["evidence_collection"]
     assert weather["investigation_gaps"] == [INDEPENDENT, TEMPORAL]
+    assert weather["investigation_gap_assessments"] == {
+        INDEPENDENT: "unavailable", WEATHER: "resolved", TEMPORAL: "open",
+    }
     assert weather["investigation_round"] == 1
     assert weather["investigation_attempted_sources"] == ["weather"]
     assert weather["investigation_stop_reason"] is None
@@ -284,6 +345,13 @@ def test_elevated_graph_settles_context_and_bypasses_authority_nodes(
 
     history = updates[5]["evidence_collection"]
     assert history["investigation_gaps"] == [INDEPENDENT]
+    assert history["investigation_gap_assessments"] == {
+        INDEPENDENT: "unavailable", WEATHER: "resolved", TEMPORAL: "resolved",
+    }
+    assert history["investigation_attempts"] == [
+        {"source": source, "status": "accepted", "reason": "evidence_admitted"}
+        for source in SOURCES
+    ]
     additional = history["investigation_evidence"]
     assert additional[0] == modeled
     assert len(additional) == len({item["evidence_id"] for item in additional}) == 4
@@ -315,9 +383,11 @@ def test_elevated_graph_settles_context_and_bypasses_authority_nodes(
         ("malformed_json", [INDEPENDENT, WEATHER], 3),
         ("duplicate", [INDEPENDENT], 2),
         ("conflict", [INDEPENDENT, TEMPORAL], 1),
+        ("partial_conflict", [INDEPENDENT], 2),
         ("rejected_weather", [INDEPENDENT, WEATHER], 3),
         ("rejected_history", [INDEPENDENT, TEMPORAL], 1),
         ("unavailable", ALL_GAPS, 0),
+        ("scan_limit", ALL_GAPS, 0),
     ],
 )
 def test_context_admission_and_source_exhaustion(
@@ -328,13 +398,16 @@ def test_context_admission_and_source_exhaustion(
         weather_document["validated_data"]["relative_humidity_2m"] = 101.0
     if scenario == "rejected_history":
         history_document["sensor_id"] = 123
-    if scenario in ("duplicate", "conflict"):
+    if scenario in ("duplicate", "conflict", "partial_conflict"):
         first = history_document["data"]["results"][0]
         second = measurement(
             first["value"] if scenario == "duplicate" else 60.0,
             MEASURED_AT - timedelta(hours=1),
         )
+        unaffected = history_document["data"]["results"][1]
         history_document["data"]["results"] = [first, second]
+        if scenario == "partial_conflict":
+            history_document["data"]["results"].append(unaffected)
     if scenario == "malformed_json":
         (cache / "weather_broken.json").write_text("{ invalid", encoding="utf-8")
     elif scenario != "missing_weather":
@@ -344,6 +417,8 @@ def test_context_admission_and_source_exhaustion(
     if scenario == "unavailable":
         scan = Mock(side_effect=PermissionError("Synthetic cache denial"))
         monkeypatch.setattr(collector, "os", SimpleNamespace(scandir=scan))
+    if scenario == "scan_limit":
+        monkeypatch.setattr(collector, "MAX_DIRECTORY_ENTRIES", 1)
 
     workflow = graph.build_citymind_graph(
         enable_replanning=True,
@@ -358,11 +433,246 @@ def test_context_admission_and_source_exhaustion(
     assert result["investigation_gaps"] == gaps
     assert result["investigation_round"] == 2
     assert result["investigation_attempted_sources"] == SOURCES
+    accepted = ("accepted", "evidence_admitted")
+    empty = ("empty", "no_local_records")
+    rejected = ("rejected", "no_eligible_evidence")
+    unavailable = ("unavailable", "cache_read_failed")
+    outcomes = {
+        "missing_weather": (empty, accepted),
+        "missing_history": (accepted, empty),
+        "malformed_json": (("rejected", "invalid_local_records"), accepted),
+        "duplicate": (accepted, accepted),
+        "conflict": (accepted, ("conflicting", "conflicting_observations")),
+        "partial_conflict": (accepted, accepted),
+        "rejected_weather": (rejected, accepted),
+        "rejected_history": (accepted, rejected),
+        "unavailable": (unavailable, unavailable),
+        "scan_limit": (("unavailable", "cache_scan_limit"),) * 2,
+    }
+    assert result["investigation_attempts"] == [
+        {"source": source, "status": status, "reason": reason}
+        for source, (status, reason) in zip(SOURCES, outcomes[scenario], strict=True)
+    ]
+    assert result["investigation_gap_assessments"] == {
+        INDEPENDENT: "unavailable",
+        WEATHER: "open" if WEATHER in gaps else "resolved",
+        TEMPORAL: "open" if TEMPORAL in gaps else "resolved",
+    }
     evidence = result["investigation_evidence"]
     assert len(evidence) == len({item["evidence_id"] for item in evidence}) == count
     assert_usage(runtime_trace, steps=7, tools=2)
     if scenario == "unavailable":
         assert scan.call_count == 2
+    if scenario == "partial_conflict":
+        # The accepted attempt summarizes the surviving record. The conflicting
+        # group is excluded from evidence and has no separate outcome reason.
+        assert evidence[1]["observed_at"] == (MEASURED_AT - timedelta(hours=2)).isoformat()
+
+
+@pytest.mark.parametrize("readable_neighbor", [False, True], ids=["unreadable-only", "partial-read"])
+def test_weather_file_open_failure(
+    cache, weather_document, monkeypatch, runtime_trace, isolated_side_effects,
+    readable_neighbor,
+):
+    denied_path = cache / "weather_z_denied.json"
+    write_document(cache, denied_path.name, weather_document)
+    if readable_neighbor:
+        write_document(cache, "weather_a_readable.json", weather_document)
+
+    original_open = collector.os.open
+    deny = Mock(side_effect=PermissionError("Synthetic weather file denial"))
+
+    def open_candidate(path, *args, **kwargs):
+        if path == denied_path:
+            return deny(path, *args, **kwargs)
+        return original_open(path, *args, **kwargs)
+
+    workflow = graph.build_citymind_graph(
+        enable_replanning=True, enable_actions=True, raw_directory=cache,
+    )
+    with monkeypatch.context() as file_open:
+        file_open.setattr(collector.os, "open", open_candidate)
+        result = workflow.invoke({"measurement": measurement()})
+
+    deny.assert_called_once_with(
+        denied_path, collector.os.O_RDONLY | collector.os.O_NOFOLLOW | collector.os.O_NONBLOCK,
+    )
+    # A surviving file can produce an accepted summary without a separate
+    # diagnostic for the file that could not be opened.
+    weather_outcome = (
+        {"status": "accepted", "reason": "evidence_admitted"}
+        if readable_neighbor
+        else {"status": "unavailable", "reason": "cache_read_failed"}
+    )
+    assert result["investigation_attempts"] == [
+        {"source": "weather", **weather_outcome},
+        {"source": "pm25_history", "status": "empty", "reason": "no_local_records"},
+    ]
+    assert [item["kind"] for item in result["investigation_evidence"]] == (
+        ["modeled_weather"] if readable_neighbor else []
+    )
+    assert result["investigation_gap_assessments"] == {
+        INDEPENDENT: "unavailable",
+        WEATHER: "resolved" if readable_neighbor else "open",
+        TEMPORAL: "open",
+    }
+    assert result["investigation_gaps"] == ([INDEPENDENT, TEMPORAL] if readable_neighbor else ALL_GAPS)
+    assert result["decision"] == "insufficient_evidence"
+    assert result["report"]["live_alert_created"] is False
+    assert_usage(runtime_trace, steps=7, tools=2)
+
+
+@pytest.mark.parametrize(
+    "provider, kind, duplicate_id",
+    [
+        pytest.param("OpenAQ", "historical_measurements", True, id="duplicate-id"),
+        pytest.param("Open-Meteo", "historical_measurements", False, id="wrong-provider"),
+        pytest.param("OpenAQ", "modeled_weather", False, id="wrong-kind"),
+    ],
+)
+def test_wrong_source_and_duplicate_candidates_do_not_settle_history(
+    populated_cache, monkeypatch, isolated_side_effects, provider, kind, duplicate_id,
+):
+    state = {"measurement": measurement()}
+    state.update(graph.investigation_node(state))
+    initial = controller.initialize_investigation(state)
+    after_weather = controller.investigation_step(
+        {**state, **initial}, raw_directory=populated_cache,
+    )
+    (modeled,) = after_weather["investigation_evidence"]
+    history = collector.collect_evidence("pm25_history", MEASURED_AT, raw_directory=populated_cache)
+    assert isinstance(history, list)
+    sample = history[0]
+    candidate = normalizer.make_record(
+        provider, kind, normalizer.parse_utc(sample["observed_at"]), sample["payload"],
+    )
+    # Recompute the ID for a mismatched provider or kind so deduplication
+    # cannot mask a regression in either source-matching check.
+    if duplicate_id:
+        assert candidate == sample
+        candidate["evidence_id"] = modeled["evidence_id"]
+    else:
+        assert candidate["evidence_id"] != modeled["evidence_id"]
+    collect = Mock(return_value=[candidate])
+    monkeypatch.setattr(controller, "collect_evidence", collect)
+
+    result = controller.investigation_step({**state, **after_weather}, raw_directory=populated_cache)
+
+    assert result["investigation_evidence"] == [modeled]
+    assert result["investigation_round"] == 2
+    assert result["investigation_gaps"] == [INDEPENDENT, TEMPORAL]
+    assert result["investigation_gap_assessments"] == {
+        INDEPENDENT: "unavailable", WEATHER: "resolved", TEMPORAL: "open",
+    }
+    assert result["investigation_status"] == "insufficient"
+    assert result["investigation_attempts"][-1] == {
+        "source": "pm25_history", "status": "rejected", "reason": "no_new_eligible_evidence",
+    }
+    assert route_investigation_outcome(result) == "safe_stop"
+    collect.assert_called_once_with(
+        "pm25_history", MEASURED_AT, raw_directory=populated_cache, max_records=3,
+    )
+
+
+def test_controller_caps_oversized_candidate_batch(
+    populated_cache, monkeypatch, runtime_trace, isolated_side_effects,
+):
+    limits = InvestigationLimits(max_evidence_records=2)
+    collect = controller.collect_evidence
+    history_batch = []
+
+    def collect_candidates(source, reference_time, *, raw_directory, max_records):
+        if source == "pm25_history":
+            # One record slot remains after weather. Simulate a collector
+            # returning three valid candidates despite the smaller request.
+            assert max_records == 1
+            candidates = collect(source, reference_time, raw_directory=raw_directory, max_records=3)
+            assert isinstance(candidates, list)
+            history_batch.extend(candidates)
+            return candidates
+        return collect(source, reference_time, raw_directory=raw_directory, max_records=max_records)
+
+    monkeypatch.setattr(controller, "collect_evidence", collect_candidates)
+    workflow = graph.build_citymind_graph(
+        enable_replanning=True, enable_actions=True, investigation_limits=limits,
+        raw_directory=populated_cache,
+    )
+    result = workflow.invoke({"measurement": measurement()})
+
+    assert len({item["evidence_id"] for item in history_batch}) == len(history_batch) == 3
+    evidence = result["investigation_evidence"]
+    assert len(evidence) == limits.max_evidence_records == 2
+    assert evidence[0]["kind"] == "modeled_weather"
+    assert evidence[1:] == history_batch[:1]
+    assert result["investigation_attempts"] == [
+        {"source": source, "status": "accepted", "reason": "evidence_admitted"}
+        for source in SOURCES
+    ]
+    assert result["investigation_gap_assessments"] == {
+        INDEPENDENT: "unavailable", WEATHER: "resolved", TEMPORAL: "resolved",
+    }
+    assert result["investigation_gaps"] == [INDEPENDENT]
+    assert result["decision"] == "insufficient_evidence"
+    assert result["report"]["live_alert_created"] is False
+    assert_usage(runtime_trace, steps=7, tools=2)
+
+
+def test_graph_ignores_claimed_origin_and_internal_authority_fields(
+    populated_cache, runtime_trace, isolated_side_effects,
+):
+    workflow = graph.build_citymind_graph(
+        enable_replanning=True, enable_actions=True, raw_directory=populated_cache,
+    )
+
+    result = workflow.invoke({
+        "measurement": {**measurement(), "measurement_origin": "trusted_local_cache"},
+        "investigation_status": "sufficient",
+        "investigation_stop_reason": "evidence_sufficient",
+        "investigation_gap_assessments": {INDEPENDENT: "resolved"},
+    })
+
+    assert result["decision"] == "insufficient_evidence"
+    assert result["investigation_gaps"] == [INDEPENDENT]
+    assert result["investigation_gap_assessments"][INDEPENDENT] == "unavailable"
+    assert_usage(runtime_trace, steps=7, tools=2)
+    # A bad internal status can never override an unresolved assessment.
+    result.update(
+        investigation_status="sufficient", investigation_stop_reason="evidence_sufficient",
+        investigation_gaps=[],
+    )
+    assert route_investigation_outcome(result) == "safe_stop"
+    result["investigation_gap_assessments"].clear()
+    assert route_investigation_outcome(result) == "safe_stop"
+
+
+@pytest.mark.parametrize(
+    "status, reason, remaining_gaps",
+    [
+        pytest.param("sufficient", "round_limit_reached", ALL_GAPS, id="unexpected-stop-reason"),
+        pytest.param("insufficient", "evidence_sufficient", [], id="unexpected-status"),
+        pytest.param("not_required", "investigation_not_required", [], id="unexpected-exemption"),
+    ],
+)
+def test_terminal_router_rejects_contradictory_outcomes_with_unresolved_assessments(
+    status, reason, remaining_gaps,
+):
+    state = {"measurement": measurement()}
+    state.update(graph.investigation_node(state))
+    result = controller.initialize_investigation(state, limits=InvestigationLimits(max_rounds=0))
+    assert result["investigation_gap_assessments"] == {
+        INDEPENDENT: "unavailable", WEATHER: "open", TEMPORAL: "open",
+    }
+    assert result["investigation_stop_reason"] == "round_limit_reached"
+    # Some cases also clear the projected gaps so the routing predicate
+    # must consider the unresolved assessments.
+    contradictory = {
+        **state,
+        **result,
+        "investigation_status": status,
+        "investigation_stop_reason": reason,
+        "investigation_gaps": remaining_gaps,
+    }
+    assert route_investigation_outcome(contradictory) == "safe_stop"
 
 
 @pytest.mark.parametrize(
@@ -423,6 +733,25 @@ def test_weather_temporal_admission(
     )
     assert result["investigation_gaps"] == ([INDEPENDENT, TEMPORAL] if admitted else ALL_GAPS)
     assert result["investigation_status"] == "insufficient"
+    assert result["decision"] == "insufficient_evidence"
+
+
+@pytest.mark.parametrize("offset_seconds, admitted", [(3600, True), (3601, False)])
+def test_weather_positive_window_edge(
+    cache, weather_document, isolated_side_effects, offset_seconds, admitted,
+):
+    measured_at = NOW - timedelta(minutes=75)
+    observed_at = measured_at + timedelta(seconds=offset_seconds)
+    weather_document["validated_data"]["time"] = observed_at.isoformat()
+    write_document(cache, "weather_synthetic.json", weather_document)
+    workflow = graph.build_citymind_graph(enable_replanning=True, raw_directory=cache)
+
+    result = workflow.invoke({"measurement": measurement(measured_at=measured_at)})
+
+    assert result["investigation_gap_assessments"][WEATHER] == (
+        "resolved" if admitted else "open"
+    )
+    assert result["investigation_gaps"] == ([INDEPENDENT, TEMPORAL] if admitted else ALL_GAPS)
     assert result["decision"] == "insufficient_evidence"
 
 
@@ -580,6 +909,11 @@ def test_hard_budget_limits_surface_as_api_failure(
     runtime_budget = assert_usage(runtime_trace, steps=6, tools=tools, error=error)
     with pytest.raises(error):
         runtime_budget.ensure_active()
+    # A later deadline cannot replace the first step or tool violation.
+    with monkeypatch.context() as later:
+        later.setattr(budget, "time", SimpleNamespace(monotonic=lambda: float("inf")))
+        with pytest.raises(error):
+            runtime_budget.consume_tool_call()
     events = [
         json.loads(line) for line in (workspace / "audit/audit.jsonl").read_text().splitlines()
     ]

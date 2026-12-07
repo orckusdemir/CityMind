@@ -489,3 +489,207 @@ synthetic physical-evidence authority.
 Independent physical evidence simulation belongs
 to 204.14.3. Safe-stop history persistence belongs
 to 204.14.4.
+
+---
+
+## 204.14.2 State Machine Closure
+
+Date: 2026-12-07
+
+### Implementation
+
+- Stage 204.14.2: deterministic evidence state machine.
+- Task 204.14.2A: independent review test hardening.
+- Primary engineering issue: ENG-001 (P0), remains open.
+- First enterprise production source implementation.
+- Six production files modified.
+- One characterization test file modified.
+- No new dependencies.
+- No runtime budget increases.
+- No live provider activation.
+- Public API and CLI history schemas preserved.
+
+### Implemented Architecture
+
+- Evidence admission separated from evidence sufficiency.
+- Explicit deterministic per-gap assessment.
+- Typed collection attempt outcomes.
+- Bounded reason codes.
+- Allowlisted source selection.
+- Attempted-source tracking and bounded replanning.
+- Evidence identity deduplication.
+- Provider and evidence-kind validation.
+- Evidence record-capacity enforcement.
+- Strengthened terminal routing guard.
+- Compatibility projections derived from internal state.
+
+New internal state fields:
+
+- investigation_attempts
+- investigation_gap_assessments
+
+Collection outcomes:
+
+- accepted
+- empty
+- rejected
+- conflicting
+- unavailable
+
+### Modified Production Files
+
+- src/citymind/investigation/state.py
+- src/citymind/investigation/planner.py
+- src/citymind/investigation/collector.py
+- src/citymind/investigation/evaluator.py
+- src/citymind/investigation/controller.py
+- src/citymind/investigation/reporting.py
+
+Test module:
+
+tests/unit/test_evidence_loop_characterization.py
+
+Combined implementation and hardening diff:
+
+- 574 insertions.
+- 139 deletions.
+- Seven modified files, excluding this handover update.
+
+### Executed Regression Evidence
+
+- Protected original baseline: 4120 passed.
+- Previous accepted checkpoint: 4155 passed.
+- Initial targeted regression: 483 passed in 3.96s.
+- Initial owner full regression: 4163 passed in 23.12s.
+- Hardened targeted regression: 491 passed in 4.12s.
+- Final owner full regression: 4171 passed in 23.60s.
+- Failed tests: 0.
+- Dependency compatibility: PASS.
+- Tested source identity: PASS.
+- Production hash integrity: six of six PASS.
+- Total characterization cases: 51.
+- Net new cases in 204.14.2 and 204.14.2A: 16.
+
+The owner executed full regression using a disposable
+working copy, clean temporary HOME, isolated network
+namespace, disabled dotenv loading and telemetry,
+offline model flags, and warnings treated as errors.
+
+Codex sandbox local socket-pair writes remain blocked
+by EPERM. Owner execution completed full regression.
+
+### Independent Claude Production Review
+
+Verdict: APPROVED_WITH_NON_BLOCKING_FINDINGS.
+
+- P0: 0.
+- P1: 0.
+- P2: 1.
+- P3: 3.
+
+The reviewer confirmed separation of admission and
+sufficiency, bounded replanning, runtime accounting,
+and fail-closed behavior on the traced production paths.
+
+The review was static. Execution evidence was supplied
+by Codex and the owner.
+
+### Review Hardening
+
+Task 204.14.2A modified only the characterization tests.
+
+- P2-1: independent duplicate-ID, wrong-provider and
+  wrong-kind admission cases.
+- P3-1: documented attempt-summary limitations.
+- P3-3: file-open failure, oversized candidate batch
+  and contradictory terminal routing tests.
+
+All six production file SHA-256 hashes remained unchanged
+during test hardening and matched owner verification.
+
+The final test additions were not independently
+re-reviewed by Claude. Production code was unchanged
+after the independent production review.
+
+### Remaining Review Findings
+
+- P3-1: partial conflicts and read failures may be
+  summarized rather than separately reported.
+- P3-2: terminal router assumes required assessment-set
+  completeness. No reachable violating path was found.
+  Reassess during 204.14.3.
+- P3-3: operational sufficiency remains unreachable
+  for real fresh elevated investigations.
+
+Previous P3-4 invalid-initial-evidence graph routing
+coverage was implemented in 204.14.2.
+
+API deadline-response testing remains assigned to 204.15.
+
+### Preserved Safety Contracts
+
+- Real independent physical evidence remains unavailable.
+- Weather resolves meteorological context only.
+- Same-stream history resolves temporal context only.
+- Declared origin does not establish physical authority.
+- Unresolved investigations remain fail-closed.
+- No unresolved incident, vector, proposal or action
+  writes were observed in tested routes.
+- Hard runtime failures preserve their first cause.
+- Existing temporal admission contracts are unchanged.
+- No live sources or operational authority were added.
+
+### Runtime Accounting
+
+Default limits remain:
+
+- Two collection rounds.
+- Four evidence records.
+- Ten agent steps.
+- Three-round configurable ceiling.
+
+Executed routes:
+
+- Normal and historical: 7 steps, 0 tools.
+- Invalid initial evidence: 5 steps, 0 tools.
+- Malformed measurement: 1 step, 0 tools.
+- Elevated safe stop: 7 steps, 2 tools.
+- Exact seven-step and two-tool caps: safe stop.
+- Six-step cap: hard termination.
+- One-tool cap: hard termination.
+- Exact deadline: RuntimeDeadlineExceeded.
+
+### External Implementation Evidence
+
+- /workspaces/CityMind_204_14_2_Implementation.md
+- /workspaces/CityMind_204_14_2_Claude_Review.md
+- /workspaces/CityMind_204_14_2A_Implementation.md
+
+### Next Task
+
+204.14.3 - Independent Evidence and Synthetic Replay.
+
+Required design constraints:
+
+- Separate simulation and operational evidence semantics.
+- Synthetic agreement must not resolve the real
+  independent_measurement gap.
+- Synthetic replay must not produce operational
+  sufficient status or production writer authority.
+- Validate source, station, sensor and observation identity.
+- Validate lineage, pollutant, unit, location and timing.
+- Detect duplicate and conflicting observations.
+- Use an explicit fixture-only comparison policy.
+- Assess cross-attempt conflicts where applicable.
+- Preserve visible disagreement.
+- Reassess terminal assessment-set completeness.
+- Preserve bounded execution and hard runtime limits.
+- No incident, vector, proposal or action writes from replay.
+- No live provider activation.
+- No new dependencies or public authority parameters.
+
+API safe-stop history persistence remains assigned
+to 204.14.4.
+
+ENG-001 is partially addressed but remains open.
+No new enterprise maturity score has been assigned.

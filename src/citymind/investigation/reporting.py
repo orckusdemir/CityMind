@@ -2,6 +2,8 @@
 
 from copy import deepcopy
 
+from citymind.investigation.evaluator import assess_gaps, evaluate_initial_evidence
+
 
 def investigation_stop_node(state):
     """Report unresolved evidence gaps without taking action."""
@@ -45,6 +47,9 @@ def investigation_stop_node(state):
 def route_investigation_outcome(state):
     """Prevent unresolved investigations from authorizing actions."""
 
+    if not isinstance(state, dict) or "investigation_gap_assessments" not in state:
+        return "safe_stop"
+
     outcome = (
         state["investigation_status"], state["investigation_stop_reason"],
     )
@@ -58,6 +63,12 @@ def route_investigation_outcome(state):
         ):
             return "safe_stop"
     elif outcome != ("not_required", "investigation_not_required"):
+        return "safe_stop"
+
+    required = evaluate_initial_evidence(state).gaps
+    if set(assessments) != set(required):
+        return "safe_stop"
+    if required and assess_gaps(required, state["investigation_evidence"]) != assessments:
         return "safe_stop"
 
     if state["quality_result"]["data_status"] != "fresh":

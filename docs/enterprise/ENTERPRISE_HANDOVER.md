@@ -693,3 +693,326 @@ to 204.14.4.
 
 ENG-001 is partially addressed but remains open.
 No new enterprise maturity score has been assigned.
+
+---
+
+## 204.14.3 Independent Evidence Closure
+
+Date: 2026-12-07
+
+### Implementation
+
+- Stage 204.14.3: Independent Evidence and Synthetic Replay.
+- Task 204.14.3A: Independent Review Hardening.
+- Primary engineering issue: ENG-001 (P0), remains open.
+- Four production modules added or modified.
+- Two test modules added or modified.
+- No new dependencies.
+- No public schema changes.
+- No operational provider activation.
+- No production runtime budget increases.
+
+### Implemented Architecture
+
+- Deterministic independent-fixture comparison.
+- Immutable synthetic fixture identity registry.
+- Stable source, station, sensor and stream identities.
+- Observation identity derived from lineage and UTC time.
+- Explicit measurement comparability rules.
+- Duplicate and conflict detection.
+- Deterministic conflict and disagreement precedence.
+- Exact arithmetic for fixture agreement.
+- Separate in-memory synthetic replay.
+- Distinct simulation-only result model.
+- Shared pure validators and RuntimeBudget.
+- Operational terminal assessment completeness guard.
+
+The synthetic replay does not execute the operational
+agent graph, collector or production writer chain.
+
+### Implementation Files
+
+New:
+
+- src/citymind/investigation/fixture_comparison.py
+- src/citymind/investigation/synthetic_replay.py
+- tests/unit/test_synthetic_replay.py
+
+Modified:
+
+- src/citymind/investigation/evaluator.py
+- src/citymind/investigation/reporting.py
+- tests/unit/test_evidence_loop_characterization.py
+
+### Fixture-Only Comparison Policy
+
+- Fixed UTC reference: 2025-01-15T12:00:00Z.
+- Pollutant: pm25.
+- Unit: micrograms per cubic meter.
+- Numeric range: 0 to 10000 inclusive.
+- Exact registered fixture site.
+- Primary freshness: 0 to 24 hours inclusive.
+- Candidate time difference: at most five minutes.
+- Agreement tolerance: at most five micrograms per cubic meter.
+- Weather context: absolute one-hour window.
+- History context: strictly positive age, at most 24 hours.
+- Observation time <= retrieval time <= reference time.
+
+These values are synthetic test policies only.
+They are not approved operational, regulatory,
+medical, calibration or environmental standards.
+
+Production PM2.5 thresholds remain unchanged.
+
+### Executed Synthetic Replay Evidence
+
+Positive example:
+
+- Primary fixture: 42.
+- Independent fixtures: 44 and 43.
+- Weather context valid.
+- Historical context valid.
+- Result: simulation_agreement.
+- Reason: within_fixture_tolerance.
+- Three charged in-memory steps.
+- Zero tool calls.
+- Zero LLM calls.
+
+Negative scenarios:
+
+- Independent disagreement.
+- Conflicting candidates.
+- Duplicate observation.
+- Shared sensor or underlying lineage.
+- Unknown or forged fixture identity.
+- Invalid pollutant, unit, location or timestamp.
+- Invalid numeric values.
+- Incomplete context.
+- Evidence capacity exhaustion.
+- Hard runtime exhaustion.
+
+An agreeing candidate cannot hide a relevant
+conflicting or disagreeing comparable candidate.
+
+The replay accepts one complete bounded batch.
+It retains no state across invocations.
+
+### Operational Authority Boundary
+
+- Synthetic agreement is not operational sufficiency.
+- The real independent_measurement gap remains unavailable.
+- Synthetic fixtures are not registered operational sources.
+- Operational registry remains weather and PM2.5 history.
+- No public synthetic authority or activation parameter.
+- Synthetic results cannot pass operational routing
+  as sufficient investigation results.
+- Real fresh elevated investigations remain fail-closed.
+
+Positive, negative and exhausted replay tests
+observed zero production writer calls.
+
+No real physical corroboration has been established.
+
+### Terminal Completeness
+
+Previous 204.14.2 P3-2 finding:
+
+- Operational graph router: remediated.
+- Standalone cache service: defense in depth deferred.
+
+The router derives required gaps from validated
+primary evidence and checks assessment completeness.
+
+Claimed resolutions are recalculated from admitted
+evidence through the operational evaluator.
+
+False sufficient and false not_required elevated
+states were tested and routed to safe_stop.
+
+Normal and historical operational decisions and
+temporary SQLite persistence remain preserved.
+
+No reachable standalone service defect was established.
+
+### Runtime Accounting
+
+Existing operational defaults remain:
+
+- Two collection rounds.
+- Four evidence records.
+- Ten agent steps.
+- Three-round configurable ceiling.
+
+Synthetic replay:
+
+- Positive execution: three in-memory steps.
+- Zero tool and LLM calls.
+- Exact three-step cap succeeds.
+- Two-step cap hard-stops.
+- Four submitted context and candidate records permitted.
+- Five records refused before candidate inspection.
+- Deadline expiry suppresses successful agreement.
+- Sticky first-cause termination preserved.
+
+Replay steps are not operational graph steps.
+
+### Initial Independent Production Review
+
+Verdict: APPROVED_WITH_NON_BLOCKING_FINDINGS.
+
+- P0: 0.
+- P1: 0.
+- P2: 2.
+- P3: 3.
+
+The reviewer found no synthetic-to-operational
+authority promotion or production writer path.
+
+All six reviewed file hashes matched the owner
+regression revision.
+
+### 204.14.3A Review Hardening
+
+P2-1: Explicit finite weather validation.
+
+Pre-fix reproduction using Pydantic 2.14.4 showed
+NaN already rejected in temperature, humidity and wind.
+
+The suspected NaN acceptance defect was not reproduced.
+
+Explicit shared validate_number validation was added
+as defense-in-depth hardening.
+
+Existing inclusive bounds were preserved:
+
+- Temperature: -100 to 70.
+- Humidity: 0 to 100.
+- Wind: 0 to 500.
+
+P2-2: Masked forged-independent router test.
+
+The new test uses a real elevated investigation with
+valid admitted weather and historical evidence.
+
+Only the independent assessment and necessary
+terminal claims are forged.
+
+The real router returns safe_stop.
+
+P3-1: Same-sensor diagnostic characterized.
+P3-2: Invalid-container diagnostic characterized.
+P3-3: Additional isolated tests implemented.
+
+Additional tests cover:
+
+- Same sensor with distinct candidate lineages.
+- Positive weather time-window boundary.
+- Exact arithmetic precision sensitivity.
+- Non-finite weather values.
+- Inclusive weather field bounds.
+
+Only synthetic_replay.py and the two test modules
+changed during review hardening.
+
+The evaluator, reporting and fixture comparison
+modules remained byte-identical to the reviewed revision.
+
+### Final Focused Independent Review
+
+Verdict: APPROVED.
+
+New findings:
+
+- P0: 0.
+- P1: 0.
+- P2: 0.
+- P3: 0.
+
+Previous finding disposition:
+
+- P2-1: closed.
+- P2-2: closed.
+- P3-1: characterized, limitation retained.
+- P3-2: characterized, limitation retained.
+- P3-3: closed.
+
+Required additional fixes: none.
+
+All six final SHA-256 hashes matched.
+The final owner regression copy was independently
+confirmed byte-identical to the workspace.
+
+The review was static, with supplied execution evidence.
+No independent test or mutation execution was claimed.
+
+### Executed Regression Evidence
+
+- Protected original baseline: 4120 passed.
+- Previous accepted checkpoint: 4171 passed.
+- Initial targeted regression: 575 passed in 8.50s.
+- Initial owner full regression: 4255 passed in 23.58s.
+- Hardened targeted regression: 591 passed in 6.83s.
+- Final owner full regression: 4271 passed in 22.97s.
+- Net new tests in 204.14.3 and 204.14.3A: 100.
+- Net new tests since protected baseline: 151.
+- Failed tests: 0.
+- Dependency compatibility: PASS.
+- Final six-file SHA-256 verification: PASS.
+- Tested source identity: PASS.
+
+The owner executed the full suite with a disposable
+working copy, clean temporary HOME, isolated network
+namespace, disabled dotenv and telemetry, offline
+model flags, and warnings treated as errors.
+
+Codex sandbox socket-pair send remains blocked by EPERM.
+The owner completed the full offline regression.
+
+### Remaining Limitations
+
+- No authorized independent physical measurement source.
+- No trusted operational primary sensor identity.
+- No approved operational comparison policy.
+- Same-sensor contradictions across streams can be
+  classified as rejection rather than conflict.
+- Invalid container type and capacity overflow share
+  one bounded diagnostic reason.
+- Operational partial conflicts and read failures
+  remain summarized in collection attempt outcomes.
+- Standalone cache-service defense in depth deferred.
+- API safe-stop history persistence not yet implemented.
+
+ENG-001 remains open.
+
+### External Implementation Evidence
+
+- /workspaces/CityMind_204_14_3_Implementation.md
+- /workspaces/CityMind_204_14_3_Claude_Review.md
+- /workspaces/CityMind_204_14_3A_Implementation.md
+- /workspaces/CityMind_204_14_3A_Claude_Review.md
+
+### Next Task
+
+204.14.4 - Safe-Stop History Persistence.
+
+Required design constraints:
+
+- Save history only after a completed operational safe stop.
+- Hard runtime termination must not create a history record.
+- No confirmed incident for unresolved evidence.
+- Nullable incident association.
+- Set API record origin internally to user_supplied.
+- Never pass synthetic replay results to the history writer.
+- Return history receipt only after successful persistence.
+- On expected persistence failure, preserve the safe-stop
+  decision and report history unavailable.
+- Handle coordinator-rejected results separately.
+- Preserve normal and historical operational persistence.
+- No vector, proposal or action writes from unresolved cases.
+- No database migrations or general idempotency redesign.
+- Preserve existing runtime budgets and safety boundaries.
+
+Independent reviewer identified no prerequisite
+blocking 204.14.4.
+
+No new enterprise maturity score has been assigned.

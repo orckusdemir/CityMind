@@ -76,11 +76,11 @@ def assess_gaps(
     }
 
     if "independent_measurement" in assessments:
-        # This stage has no authorized independent physical evidence capability.
+        # This capability requires an explicit physical-authority contract.
         assessments["independent_measurement"] = "unavailable"
 
     for source in EVIDENCE_SOURCES.values():
-        if source.gap in assessments and any(source.matches(item) for item in admitted):
+        if assessments.get(source.gap) == "open" and any(source.matches(item) for item in admitted):
             assessments[source.gap] = "resolved"
 
     return assessments

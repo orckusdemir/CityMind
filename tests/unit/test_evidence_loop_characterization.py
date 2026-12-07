@@ -676,6 +676,61 @@ def test_terminal_router_rejects_contradictory_outcomes_with_unresolved_assessme
 
 
 @pytest.mark.parametrize(
+    "status, reason, assessments",
+    [
+        pytest.param("not_required", "investigation_not_required", {}, id="missing-all"),
+        pytest.param(
+            "sufficient", "evidence_sufficient",
+            {WEATHER: "resolved", TEMPORAL: "resolved"}, id="missing-independent",
+        ),
+    ],
+)
+def test_terminal_router_rederives_required_assessments(status, reason, assessments):
+    state = {"measurement": measurement()}
+    state.update(graph.investigation_node(state))
+    result = controller.initialize_investigation(state, limits=InvestigationLimits(max_rounds=0))
+    assert set(result["investigation_gap_assessments"]) == set(ALL_GAPS)
+    assert route_investigation_outcome({
+        **state,
+        **result,
+        "investigation_status": status,
+        "investigation_stop_reason": reason,
+        "investigation_gap_assessments": assessments,
+        "investigation_gaps": [],
+    }) == "safe_stop"
+
+
+def test_terminal_router_rejects_forged_independent_with_admitted_context(
+    cache, weather_document, history_document, isolated_side_effects,
+):
+    history_document["data"]["results"] = history_document["data"]["results"][:1]
+    write_document(cache, "weather_synthetic.json", weather_document)
+    write_document(cache, "openaq_pm25_synthetic.json", history_document)
+    workflow = graph.build_citymind_graph(enable_replanning=True, raw_directory=cache)
+    result = workflow.invoke({"measurement": measurement()})
+
+    assert result["decision"] == "insufficient_evidence"
+    assert result["investigation_gaps"] == [INDEPENDENT]
+    assessments = result["investigation_gap_assessments"]
+    assert assessments == {
+        INDEPENDENT: "unavailable", WEATHER: "resolved", TEMPORAL: "resolved",
+    }
+    modeled, history = result["investigation_evidence"]
+    assert (modeled["source"], modeled["kind"]) == ("Open-Meteo", "modeled_weather")
+    assert (history["source"], history["kind"]) == ("OpenAQ", "historical_measurements")
+    assert history["payload"]["sensor_id"] == history_document["sensor_id"]
+
+    contradictory = {
+        **result,
+        "investigation_status": "sufficient",
+        "investigation_stop_reason": "evidence_sufficient",
+        "investigation_gap_assessments": {**assessments, INDEPENDENT: "resolved"},
+        "investigation_gaps": [],
+    }
+    assert route_investigation_outcome(contradictory) == "safe_stop"
+
+
+@pytest.mark.parametrize(
     "offset_seconds, admitted",
     [
         pytest.param(0, False, id="primary-timestamp"),

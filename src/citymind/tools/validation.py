@@ -37,7 +37,11 @@ def validate_tool_arguments(
         },
     }
 
-    if not is_valid_measurement_structure(measurement):
+    timestamp = arguments["measured_at"]
+    if (
+        type(timestamp) is not str or len(timestamp) > 64
+        or not is_valid_measurement_structure(measurement)
+    ):
         raise ValueError("Invalid measurement arguments")
 
     return {
@@ -46,8 +50,13 @@ def validate_tool_arguments(
     }
 
 
-def bind_tool_arguments(tool_name: str, state: dict) -> dict:
+def bind_tool_arguments(
+    tool_name: str, state: dict, *, city_id: str | None = None,
+) -> dict:
     """Bind tool arguments from validated measurement data."""
+
+    if "city_id" in get_tool_spec(tool_name).required_arguments:
+        return validate_tool_arguments(tool_name, {"city_id": city_id})
 
     measurement = state.get("measurement")
 

@@ -5,6 +5,7 @@ Uses explicit local embeddings and isolates semantic
 documents from deterministic numeric incident vectors.
 """
 
+import math
 import warnings
 from pathlib import Path
 
@@ -16,6 +17,7 @@ from citymind.embeddings.provider import EmbeddingProvider
 COLLECTION_NAME = "citymind_semantic"
 SCHEMA_VERSION = 1
 DISTANCE_METRIC = "cosine"
+MAX_SEMANTIC_SEARCH_LIMIT = 20
 
 
 class SemanticStoreError(Exception):
@@ -146,8 +148,6 @@ def validate_semantic_embedding(
     dimension: int,
 ) -> None:
     """Validate semantic vectors before storage or retrieval."""
-    import math
-
     if type(dimension) is not int or dimension <= 0:
         raise SemanticCompatibilityError(
             "Invalid embedding dimension"
@@ -183,6 +183,7 @@ def save_semantic_document(
     source_type: str,
     source_id: str,
     source_reference: str,
+    city_id: str | None = None,
 ) -> str:
     """Index a document using explicit local embeddings."""
 
@@ -199,6 +200,12 @@ def save_semantic_document(
     metadata = build_document_metadata(
         source_type, source_id, source_reference
     )
+    if city_id is not None:
+        from citymind.city_registry import get_city_config
+
+        if source_type != "knowledge":
+            raise ValueError("City scope requires curated knowledge")
+        metadata["city_id"] = get_city_config(city_id).city_id
 
     collection = get_semantic_collection(
         provider, persist_directory
@@ -257,67 +264,102 @@ def search_semantic_documents(
     provider: EmbeddingProvider,
     persist_directory: str | Path = "chroma",
     limit: int = 5,
+    *,
+    where: dict | None = None,
+    document_ids: list[str] | None = None,
+    skip_invalid: bool = False,
 ) -> list[dict]:
     """Retrieve semantically similar documents."""
 
     if not isinstance(query, str) or not query.strip():
         raise ValueError("Invalid semantic query")
 
-    if type(limit) is not int or not 1 <= limit <= 20:
+    if type(limit) is not int or not 1 <= limit <= MAX_SEMANTIC_SEARCH_LIMIT:
         raise ValueError("Invalid semantic search limit")
 
-    collection = get_semantic_collection(
-        provider, persist_directory
-    )
-
-    count = collection.count()
-
-    if count == 0:
-        return []
-
-    embedding = provider.embed_query(query)
-
-    validate_semantic_embedding(
-        embedding, provider.dimension
-    )
-
     try:
-        results = collection.query(
-            query_embeddings=[embedding],
-            n_results=min(limit, count),
-            include=["documents", "metadatas", "distances"],
-        )
+        directory = Path(persist_directory)
+        if not directory.exists():
+            return []
+        if not directory.is_dir():
+            raise SemanticStoreError("Invalid semantic storage directory")
+        if not (directory / "chroma.sqlite3").exists():
+            return []
+        client = chromadb.PersistentClient(path=str(directory))
+        try:
+            collection = client.get_collection(
+                name=COLLECTION_NAME, embedding_function=None,
+            )
+        except chromadb.errors.NotFoundError:
+            return []
+
+        validate_collection_compatibility(collection, provider)
+        count = collection.count()
+        if count == 0 or document_ids == []:
+            return []
+
+        embedding = provider.embed_query(query)
+        validate_semantic_embedding(embedding, provider.dimension)
+
+        if document_ids is not None and len(document_ids) <= MAX_SEMANTIC_SEARCH_LIMIT:
+            # The approximate index can return no hits for a selective filter
+            # immediately after indexing. Rank small eligible subsets exactly.
+            results = collection.get(
+                ids=document_ids, where=where, include=["documents", "metadatas", "embeddings"],
+            )
+            distances = [
+                _cosine_distance(embedding, stored) for stored in results["embeddings"]
+            ] if results["ids"] else []
+            columns = (results["ids"], results["documents"], results["metadatas"], distances)
+        else:
+            results = collection.query(
+                ids=document_ids,
+                where=where,
+                query_embeddings=[embedding],
+                n_results=min(limit, count),
+                include=["documents", "metadatas", "distances"],
+            )
+            columns = tuple(results[key][0] for key in ("ids", "documents", "metadatas", "distances"))
+    except SemanticStoreError:
+        raise
     except Exception:
         raise SemanticStoreError(
             "Unable to search semantic documents"
         ) from None
 
-    documents = [
-        {
+    documents = []
+    for vector_id, document, metadata, distance in zip(*columns, strict=True):
+        result = {
             "vector_id": vector_id,
             "document": document,
             "metadata": metadata,
-            "distance": float(distance),
+            "distance": distance,
         }
-        for vector_id, document, metadata, distance in zip(
-            results["ids"][0],
-            results["documents"][0],
-            results["metadatas"][0],
-            results["distances"][0],
-            strict=True,
-        )
-    ]
+        try:
+            validate_retrieval_result(result)
+        except SemanticStoreError:
+            if not skip_invalid:
+                raise
+            continue
+        documents.append(result)
 
-    for result in documents:
-        validate_retrieval_result(result)
+    return sorted(documents, key=lambda row: (row["distance"], row["vector_id"]))[:limit]
 
-    return documents
+
+def _cosine_distance(query: list[float], stored) -> float | None:
+    """Return no distance for an invalid stored embedding."""
+    try:
+        vector = [float(value) for value in stored]
+        validate_semantic_embedding(vector, len(query))
+    except (TypeError, ValueError, SemanticCompatibilityError):
+        return None
+
+    similarity = math.fsum(left * right for left, right in zip(query, vector, strict=True))
+    return 1.0 - similarity / (math.hypot(*query) * math.hypot(*vector))
 
 
 def validate_retrieval_result(result: dict) -> None:
     """Validate retrieved semantic documents."""
-    import math
-
     if not isinstance(result, dict):
         raise SemanticStoreError("Invalid retrieval result")
 
@@ -345,6 +387,14 @@ def validate_retrieval_result(result: dict) -> None:
         raise SemanticStoreError(
             "Invalid retrieval metadata"
         ) from None
+
+    if "city_id" in metadata:
+        from citymind.city_registry import get_city_config
+
+        try:
+            get_city_config(metadata["city_id"])
+        except (TypeError, ValueError):
+            raise SemanticStoreError("Invalid retrieval city scope") from None
 
     distance = result.get("distance")
 

@@ -11,8 +11,14 @@ class KnowledgeDocument:
     title: str
     content: str
     source_reference: str
+    city_id: str | None = None
 
     def __post_init__(self):
+        if self.city_id is not None:
+            from citymind.city_registry import get_city_config
+
+            get_city_config(self.city_id)
+
         for field, limit in (
             ("document_id", 256),
             ("title", 256),

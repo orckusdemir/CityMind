@@ -12,6 +12,7 @@ FAILURE_STATUSES = frozenset({
 STATUS_FIELDS = (
     "llm_status",
     "tool_status",
+    "rag_status",
     "monitoring_status",
     "memory_status",
     "vector_status",

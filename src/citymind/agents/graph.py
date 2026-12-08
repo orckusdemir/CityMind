@@ -234,47 +234,22 @@ def persist_memory_node(state: CityMindState) -> dict:
 # BUILD LANGGRAPH WORKFLOW
 # ============================================================
 
-def build_citymind_graph(
+def _investigation_stages(
     *,
-    llm_provider=None,
-    embedding_provider=None,
-    persist_directory="chroma",
-    enable_tools: bool = False,
-    enable_actions: bool = False,
-    enable_replanning: bool = False,
-    investigation_limits: InvestigationLimits | None = None,
-    raw_directory="data/raw",
-):
-    """
-    Build and compile the CITYMIND agent graph.
-    """
-
-    if (llm_provider is None) != (embedding_provider is None):
-        raise ValueError("Both investigation providers are required")
-
-    if type(enable_tools) is not bool:
-        raise ValueError("Invalid tool configuration")
-
-    if enable_tools and llm_provider is None:
-        raise ValueError("Tool selection requires an LLM provider")
-
-    if type(enable_actions) is not bool:
-        raise ValueError("Invalid action configuration")
-
-    if type(enable_replanning) is not bool:
-        raise ValueError("Invalid replanning configuration")
-
-    if investigation_limits is None:
-        investigation_limits = InvestigationLimits()
-
-    if type(investigation_limits) is not InvestigationLimits:
-        raise ValueError("Invalid investigation limits")
-
-    llm_enabled = llm_provider is not None
-
+    enable_replanning: bool,
+    investigation_limits: InvestigationLimits,
+    raw_directory,
+    state_schema=CityMindState,
+    output_schema=None,
+    safe_stop_next=END,
+    rejected_next=END,
+    completed_next="action",
+) -> StateGraph:
+    """Share deterministic stages between the operational and replay graphs."""
     builder = StateGraph(
-        CityMindState,
+        state_schema,
         input_schema=CityMindInput,
+        output_schema=output_schema,
     )
 
     # Register nodes
@@ -323,24 +298,6 @@ def build_citymind_graph(
         ),
     )
 
-    builder.add_node(
-        "action",
-        lambda state: execute_agent(
-            "action",
-            action_node,
-            state,
-        ),
-    )
-
-    builder.add_node(
-        "memory",
-        lambda state: execute_agent(
-            "memory",
-            persist_memory_node,
-            state,
-        ),
-    )
-
     # Entry point
     builder.add_edge(
         START,
@@ -352,7 +309,7 @@ def build_citymind_graph(
         route_after_coordination,
         {
             "investigate": "monitoring",
-            "reject": END,
+            "reject": rejected_next,
         },
     )
 
@@ -421,7 +378,7 @@ def build_citymind_graph(
 
         builder.add_edge(
             "investigation_safe_stop",
-            END,
+            safe_stop_next,
         )
 
     else:
@@ -434,15 +391,73 @@ def build_citymind_graph(
             },
         )
 
-    # Both paths lead to action
     builder.add_edge(
         "historical",
-        "action",
+        completed_next,
     )
 
     builder.add_edge(
         "decision",
+        completed_next,
+    )
+
+    return builder
+
+
+def build_citymind_graph(
+    *,
+    llm_provider=None,
+    embedding_provider=None,
+    persist_directory="chroma",
+    enable_tools: bool = False,
+    enable_actions: bool = False,
+    enable_replanning: bool = False,
+    investigation_limits: InvestigationLimits | None = None,
+    raw_directory="data/raw",
+):
+    """
+    Build and compile the CITYMIND agent graph.
+    """
+
+    if (llm_provider is None) != (embedding_provider is None):
+        raise ValueError("Both investigation providers are required")
+
+    if type(enable_tools) is not bool:
+        raise ValueError("Invalid tool configuration")
+
+    if enable_tools and llm_provider is None:
+        raise ValueError("Tool selection requires an LLM provider")
+
+    if type(enable_actions) is not bool:
+        raise ValueError("Invalid action configuration")
+
+    if type(enable_replanning) is not bool:
+        raise ValueError("Invalid replanning configuration")
+
+    if investigation_limits is None:
+        investigation_limits = InvestigationLimits()
+
+    if type(investigation_limits) is not InvestigationLimits:
+        raise ValueError("Invalid investigation limits")
+
+    llm_enabled = llm_provider is not None
+
+    builder = _investigation_stages(
+        enable_replanning=enable_replanning,
+        investigation_limits=investigation_limits,
+        raw_directory=raw_directory,
+    )
+    builder.add_node(
         "action",
+        lambda state: execute_agent("action", action_node, state),
+    )
+    builder.add_node(
+        "memory",
+        lambda state: execute_agent(
+            "memory",
+            persist_memory_node,
+            state,
+        ),
     )
 
     # Finish workflow

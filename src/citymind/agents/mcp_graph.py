@@ -41,6 +41,8 @@ async def safe_mcp_investigation_node(state):
         error_type = "mcp_invalid_response"
     except MCPToolExecutionError:
         error_type = "mcp_tool_execution_error"
+    except TimeoutError:
+        error_type = "mcp_timeout"
     return {
         "quality_result": {
             "data_status": "unavailable",

@@ -8,15 +8,21 @@ using the standard MCP protocol.
 import json
 import os
 import sys
+from pathlib import Path
 
 from citymind.tools.validation import validate_tool_arguments
+from anyio import BrokenResourceError, ClosedResourceError, EndOfStream
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
+from mcp.shared.exceptions import McpError
 from citymind.mcp.errors import (
+    MCPError,
     MCPConnectionError,
     MCPInvalidResponseError,
     MCPToolExecutionError,
 )
+
+_CONNECTION_ERRORS = (OSError, BrokenResourceError, ClosedResourceError, EndOfStream, McpError)
 
 
 async def call_citymind_mcp_tool(
@@ -49,7 +55,7 @@ async def call_citymind_mcp_tool(
         if key in os.environ
     }
 
-    env["PYTHONPATH"] = os.path.abspath("src")
+    env["PYTHONPATH"] = str(Path(__file__).resolve().parents[2])
 
     server_params = StdioServerParameters(
         command=sys.executable,
@@ -65,10 +71,19 @@ async def call_citymind_mcp_tool(
             return await _call_tool_with_session(
                 read, write, tool_name, arguments
             )
-    except ConnectionError as exc:
-        raise MCPConnectionError(
-            "MCP connection failed"
-        ) from exc
+    except TimeoutError:
+        raise
+    except _CONNECTION_ERRORS:
+        raise MCPConnectionError("MCP connection failed") from None
+    except ExceptionGroup as group:
+        # MCP/AnyIO task groups may wrap errors raised inside the session.
+        _, unexpected = group.split((MCPError, *_CONNECTION_ERRORS))
+        if unexpected is not None:
+            raise
+        for error_type in (TimeoutError, MCPInvalidResponseError, MCPToolExecutionError):
+            if group.subgroup(error_type) is not None:
+                raise error_type("MCP operation failed") from None
+        raise MCPConnectionError("MCP connection failed") from None
 
 
 async def _call_tool_with_session(

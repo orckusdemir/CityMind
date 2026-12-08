@@ -63,4 +63,5 @@ def retrieve_city_knowledge(
         provider=provider,
         persist_directory=persist_directory,
         db_path=None,
+        city_id=city_id,
     )

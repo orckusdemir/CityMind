@@ -144,12 +144,17 @@ def investigation_step(
         limits.max_evidence_records - len(admitted), source.max_records,
     )
 
-    collected = collect_evidence(
-        source.name,
-        reference_time,
-        raw_directory=raw_directory,
-        max_records=capacity,
-    )
+    if raw_directory is None:
+        collected: list[EvidenceRecord] | AttemptOutcome = {
+            "status": "skipped", "reason": "collection_disabled",
+        }
+    else:
+        collected = collect_evidence(
+            source.name,
+            reference_time,
+            raw_directory=raw_directory,
+            max_records=capacity,
+        )
 
     outcome = (
         admit_candidates(source, collected, admitted, capacity)

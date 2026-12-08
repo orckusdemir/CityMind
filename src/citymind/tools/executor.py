@@ -1,99 +1,44 @@
 """Bounded execution of advisory CITYMIND tools."""
 
-from citymind.runtime.context import get_active_budget
-
 import asyncio
+from collections.abc import Awaitable, Callable
+from typing import Literal, TypedDict
 
 from citymind.audit.lifecycle import audit_scope
 from citymind.audit.schemas import AuditComponent
-
 from citymind.llm.schemas import ToolSelectionOutput
 from citymind.mcp.client import call_citymind_mcp_tool
+from citymind.mcp.errors import (
+    MCPConnectionError,
+    MCPInvalidResponseError,
+)
+from citymind.runtime import RuntimeBudget, RuntimeLimitExceeded
+from citymind.runtime.context import get_active_budget
+from citymind.tools.registry import advisory_tools, get_tool_spec
 from citymind.tools.validation import bind_tool_arguments
-from citymind.tools.result_validation import (
-    validate_pm25_result,
-    validate_measurement_quality_result,
-)
-from citymind.runtime import (
-    RuntimeBudget,
-    RuntimeLimitExceeded,
-)
 
 
 TOOL_TIMEOUT_SECONDS = 30
+ToolTransport = Callable[[str, dict], Awaitable[dict]]
+ToolStatus = Literal["skipped", "completed", "unavailable"]
+ToolReason = Literal[
+    "not_selected", "validated", "not_permitted", "invalid_arguments",
+    "timeout", "invalid_result", "connection_error", "execution_error",
+    "selection_failed",
+]
 
 
-async def _execute_selected_tool(
-    selection: ToolSelectionOutput,
-    state: dict,
-    *,
-    budget: RuntimeBudget | None = None,
-) -> dict | None:
-    """Execute one permitted read-only tool."""
+class ToolDispatch(TypedDict):
+    tool_status: ToolStatus
+    tool_name: str | None
+    tool_result: dict | None
+    tool_reason: ToolReason
 
-    if budget is None:
-        budget = get_active_budget()
 
-    if budget is not None:
-        budget.ensure_active()
-
-    if type(selection) is not ToolSelectionOutput:
-        raise ValueError("Invalid tool selection")
-
-    name = selection.tool_name
-
-    if name == "no_tool":
-        return None
-
-    validators = {
-        "analyze_pm25": validate_pm25_result,
-        "check_measurement_quality":
-            validate_measurement_quality_result,
-    }
-
-    if name not in validators:
-        raise ValueError("Unsupported tool execution")
-
-    arguments = bind_tool_arguments(name, state)
-
-    measurement = {
-        "value": arguments["value"],
-        "period": {
-            "datetimeTo": {
-                "utc": arguments["measured_at"],
-            },
-        },
-    }
-
-    timeout = TOOL_TIMEOUT_SECONDS
-
-    if budget is not None:
-        budget.consume_tool_call()
-        timeout = budget.tool_timeout()
-
-    try:
-        result = await asyncio.wait_for(
-            call_citymind_mcp_tool(name, arguments),
-            timeout=timeout,
-        )
-
-    except TimeoutError:
-        if budget is not None:
-            budget.ensure_active()
-        raise
-
-    if budget is not None:
-        budget.ensure_active()
-
-    validated_result = validators[name](
-        result,
-        measurement,
-    )
-
-    if budget is not None:
-        budget.ensure_active()
-
-    return validated_result
+class _ToolRejected(ValueError):
+    def __init__(self, reason: Literal["not_permitted", "invalid_arguments"]):
+        super().__init__(reason)
+        self.reason = reason
 
 
 async def execute_selected_tool(
@@ -101,33 +46,96 @@ async def execute_selected_tool(
     state: dict,
     *,
     budget: RuntimeBudget | None = None,
+    city_id: str | None = None,
+    transport: ToolTransport | None = None,
 ) -> dict | None:
-    """Execute a tool with safe observability metadata."""
+    """Bind trusted arguments, dispatch once, and validate the response."""
+    budget = budget if budget is not None else get_active_budget()
+    if budget is not None:
+        budget.ensure_active()
 
-    metadata = {}
+    name = getattr(selection, "tool_name", None) if type(selection) is ToolSelectionOutput else None
+    skipped = type(name) is str and name == "no_tool"
+    permitted = type(name) is str and name in advisory_tools(city_id=city_id)
+    metadata = {"tool_name": name} if permitted else {}
+    if skipped:
+        metadata = {"status": "not_required"}
 
-    if type(selection) is ToolSelectionOutput:
-        name = selection.tool_name
+    with audit_scope(AuditComponent.TOOL, metadata=metadata):
+        if skipped:
+            return None
+        if not permitted:
+            raise _ToolRejected("not_permitted")
 
-        if type(name) is str:
-            if name in (
-                "analyze_pm25",
-                "check_measurement_quality",
-            ):
-                metadata["tool_name"] = name
+        try:
+            arguments = bind_tool_arguments(name, state, city_id=city_id)
+        except (ValueError, TypeError):
+            raise _ToolRejected("invalid_arguments") from None
 
-            elif name == "no_tool":
-                metadata["status"] = "not_required"
+        timeout = TOOL_TIMEOUT_SECONDS
+        if budget is not None:
+            budget.consume_tool_call()
+            timeout = budget.tool_timeout()
 
-    with audit_scope(
-        AuditComponent.TOOL,
-        metadata=metadata,
-    ):
-        return await _execute_selected_tool(
-            selection,
-            state,
-            budget=budget,
+        call = call_citymind_mcp_tool if transport is None else transport
+        try:
+            result = await asyncio.wait_for(call(name, dict(arguments)), timeout=timeout)
+        except TimeoutError:
+            if budget is not None:
+                budget.ensure_active()
+            raise
+
+        if budget is not None:
+            budget.ensure_active()
+
+        validated = get_tool_spec(name).validate_result(result, arguments)
+        if budget is not None:
+            budget.ensure_active()
+        return validated
+
+
+async def dispatch_advisory_tool(
+    selection: ToolSelectionOutput,
+    state: dict,
+    *,
+    budget: RuntimeBudget | None = None,
+    city_id: str | None = None,
+    transport: ToolTransport | None = None,
+) -> ToolDispatch:
+    """Return bounded failure codes while propagating hard runtime limits."""
+    budget = budget if budget is not None else get_active_budget()
+    try:
+        result = await execute_selected_tool(
+            selection, state, budget=budget, city_id=city_id, transport=transport,
         )
+        return {
+            "tool_status": "skipped" if result is None else "completed",
+            "tool_name": None if result is None else selection.tool_name,
+            "tool_result": result,
+            "tool_reason": "not_selected" if result is None else "validated",
+        }
+    except RuntimeLimitExceeded:
+        raise
+    except _ToolRejected as error:
+        reason: ToolReason = error.reason
+    except TimeoutError:
+        reason = "timeout"
+    except MCPInvalidResponseError:
+        reason = "invalid_result"
+    except (MCPConnectionError, ConnectionError):
+        reason = "connection_error"
+    except Exception:
+        reason = "execution_error"
+
+    if budget is not None:
+        budget.ensure_active()
+    return {
+        "tool_status": "unavailable",
+        "tool_name": None,
+        "tool_result": None,
+        "tool_reason": reason,
+    }
+
 
 async def execute_selected_tool_safely(
     selection: ToolSelectionOutput,
@@ -135,38 +143,6 @@ async def execute_selected_tool_safely(
     *,
     budget: RuntimeBudget | None = None,
 ) -> dict:
-    """Return an advisory result or propagate runtime termination."""
-
-    if budget is None:
-        budget = get_active_budget()
-
-    try:
-        if budget is None:
-            result = await execute_selected_tool(
-                selection,
-                state,
-            )
-        else:
-            result = await execute_selected_tool(
-                selection,
-                state,
-                budget=budget,
-            )
-
-        return {
-            "tool_status":
-                "skipped" if result is None else "completed",
-            "tool_result": result,
-        }
-
-    except RuntimeLimitExceeded:
-        raise
-
-    except Exception:
-        if budget is not None:
-            budget.ensure_active()
-
-        return {
-            "tool_status": "unavailable",
-            "tool_result": None,
-        }
+    """Keep the original advisory graph's result shape."""
+    result = await dispatch_advisory_tool(selection, state, budget=budget)
+    return {key: result[key] for key in ("tool_status", "tool_result")}

@@ -29,7 +29,7 @@ StopReason = Literal[
 
 
 class AttemptOutcome(TypedDict):
-    status: Literal["accepted", "empty", "rejected", "conflicting", "unavailable"]
+    status: Literal["accepted", "empty", "rejected", "conflicting", "unavailable", "skipped"]
     reason: Literal[
         "evidence_admitted",
         "no_local_records",
@@ -39,6 +39,7 @@ class AttemptOutcome(TypedDict):
         "conflicting_observations",
         "cache_read_failed",
         "cache_scan_limit",
+        "collection_disabled",
     ]
 
 

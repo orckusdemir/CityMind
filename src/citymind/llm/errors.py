@@ -29,3 +29,7 @@ class LLMRateLimitError(LLMConnectionError):
 
 class LLMUnsafeOutputError(LLMResponseError):
     """LLM output rejected by deterministic security guards."""
+
+
+class ToolSelectionRejected(LLMResponseError):
+    """The selected tool is outside the authorized catalog."""

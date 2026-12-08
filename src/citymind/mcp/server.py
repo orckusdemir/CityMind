@@ -13,6 +13,7 @@ from citymind.detection.anomaly import (
 from citymind.tools.measurement_quality import (
     measurement_quality_tool,
 )
+from citymind.tools.registry import get_tool_spec, read_only_tools
 
 
 mcp = FastMCP("CityMind")
@@ -36,7 +37,6 @@ def build_measurement(
     }
 
 
-@mcp.tool()
 def analyze_pm25(
     value: float,
     measured_at: str,
@@ -55,7 +55,6 @@ def analyze_pm25(
     return detect_pm25_anomaly(measurement)
 
 
-@mcp.tool()
 def check_measurement_quality(
     value: float,
     measured_at: str,
@@ -74,7 +73,6 @@ def check_measurement_quality(
     return measurement_quality_tool(measurement)
 
 
-@mcp.tool()
 def get_city_information(city_id: str) -> dict:
     """Return static city capabilities, not current measurements."""
     from citymind.tools.city_information import (
@@ -82,6 +80,18 @@ def get_city_information(city_id: str) -> dict:
     )
 
     return read_city_information(city_id)
+
+
+_handlers = {
+    handler.__name__: handler
+    for handler in (analyze_pm25, check_measurement_quality, get_city_information)
+}
+_catalog = read_only_tools()
+if set(_handlers) != set(_catalog):
+    raise RuntimeError("MCP handlers do not match the read-only tool registry")
+
+for _name in _catalog:
+    mcp.add_tool(_handlers[_name], name=_name, description=get_tool_spec(_name).description)
 
 
 if __name__ == "__main__":

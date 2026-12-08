@@ -69,10 +69,6 @@ class ToolSelectionOutput(BaseModel):
         frozen=True,
     )
 
-    tool_name: Literal[
-        "analyze_pm25",
-        "check_measurement_quality",
-        "no_tool",
-    ]
+    tool_name: Annotated[str, StringConstraints(min_length=1, max_length=64)]
 
     reason: EvidenceText

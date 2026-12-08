@@ -6,14 +6,17 @@ from pathlib import Path
 from citymind.memory.incident_integrity import verify_incident_integrity
 
 from citymind.knowledge.integrity import verify_knowledge_integrity
-from citymind.memory.semantic_store import validate_retrieval_result
+from citymind.memory.semantic_store import MAX_SEMANTIC_SEARCH_LIMIT, validate_retrieval_result
 
 MAX_CONTEXT_CHARS = 6000
 MAX_CONTEXT_DOCUMENTS = 5
+MAX_RETRIEVAL_CANDIDATES = MAX_SEMANTIC_SEARCH_LIMIT
 
 def build_rag_context(
     results: list[dict],
     db_path: str | Path | None = None,
+    *,
+    city_id: str | None = None,
 ) -> str:
     """Serialize retrieved documents as untrusted context."""
 
@@ -25,18 +28,27 @@ def build_rag_context(
         "documents": [],
     }
 
-    for result in results[:MAX_CONTEXT_DOCUMENTS]:
+    seen = set()
+    for result in results[:MAX_RETRIEVAL_CANDIDATES]:
+        if len(context["documents"]) >= MAX_CONTEXT_DOCUMENTS:
+            break
         validate_retrieval_result(result)
 
         metadata = result["metadata"]
 
         if metadata["source_type"] == "knowledge":
-            if not verify_knowledge_integrity(result):
+            if not verify_knowledge_integrity(result, city_id=city_id):
                 continue
 
         if metadata["source_type"] == "incident":
-            if db_path is None or not verify_incident_integrity(result, db_path):
+            if (
+                db_path is None or city_id is not None or "city_id" in metadata
+                or not verify_incident_integrity(result, db_path)
+            ):
                 continue
+
+        if result["vector_id"] in seen:
+            continue
 
         entry = {
             "document_id": result["vector_id"],
@@ -47,11 +59,14 @@ def build_rag_context(
             "content": result["document"],
             "distance": result["distance"],
         }
+        if "city_id" in metadata:
+            entry["city_id"] = metadata["city_id"]
 
         context["documents"].append(entry)
 
         if len(json.dumps(context, ensure_ascii=False)) > MAX_CONTEXT_CHARS:
             context["documents"].pop()
-            break
+            continue
+        seen.add(result["vector_id"])
 
     return json.dumps(context, ensure_ascii=False)

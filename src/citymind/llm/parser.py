@@ -4,9 +4,10 @@ import json
 
 from pydantic import ValidationError
 
-from citymind.llm.errors import LLMResponseError
+from citymind.llm.errors import LLMResponseError, ToolSelectionRejected
 from citymind.llm.output_guard import validate_output_text
 from citymind.llm.schemas import InvestigationOutput, ToolSelectionOutput
+from citymind.tools.registry import read_only_tools
 
 
 MAX_RESPONSE_BYTES = 65536
@@ -28,7 +29,7 @@ def _reject_nonfinite_constant(value):
     raise ValueError("Invalid JSON numeric constant")
 
 
-def _parse_structured_output(response: str, schema):
+def parse_structured_output(response: str, schema):
     """Validate untrusted LLM output without executing it."""
 
     if not isinstance(response, str):
@@ -77,13 +78,19 @@ def _parse_structured_output(response: str, schema):
 
 
 def parse_investigation_output(response: str) -> InvestigationOutput:
-    result = _parse_structured_output(response, InvestigationOutput)
+    result = parse_structured_output(response, InvestigationOutput)
     for text in (result.summary, *result.evidence, *result.uncertainties):
         validate_output_text(text)
     return result
 
 
-def parse_tool_selection_output(response: str) -> ToolSelectionOutput:
-    result = _parse_structured_output(response, ToolSelectionOutput)
+def parse_tool_selection_output(
+    response: str, *, allowed_tools: tuple[str, ...] | None = None,
+) -> ToolSelectionOutput:
+    result = parse_structured_output(response, ToolSelectionOutput)
     validate_output_text(result.reason)
+    if allowed_tools is None:
+        allowed_tools = read_only_tools()
+    if result.tool_name != "no_tool" and result.tool_name not in allowed_tools:
+        raise ToolSelectionRejected("Tool is not permitted")
     return result

@@ -6,7 +6,7 @@ from citymind.api.security import require_operator
 from datetime import datetime, timezone
 from typing import Annotated
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, HTTPException, Query
 
 from citymind.api.schemas import (
     PM25Measurement,
@@ -28,6 +28,15 @@ router = APIRouter(
     response_model=AnomalyResponse,
 )
 def analyze_measurement(measurement: PM25Measurement):
+
+    # An aware timestamp can still fall outside the representable UTC range.
+    try:
+        measurement.measured_at.astimezone(timezone.utc)
+    except OverflowError:
+        raise HTTPException(
+            status_code=422,
+            detail="Request validation failed",
+        ) from None
 
     result = detect_pm25_anomaly(
         measurement.to_core_measurement(),

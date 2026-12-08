@@ -12,7 +12,8 @@ ENV PATH="/opt/venv/bin:$PATH"
 COPY requirements-dashboard.txt .
 
 RUN pip install --no-cache-dir \
-    -r requirements-dashboard.txt
+    -r requirements-dashboard.txt \
+    && python -m pip check
 
 
 FROM python:3.12-slim AS runtime
@@ -21,6 +22,7 @@ ENV PATH="/opt/venv/bin:$PATH" \
     PYTHONPATH="/app/src" \
     PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
+    PYTHON_DOTENV_DISABLED=1 \
     HOME="/home/citymind" \
     STREAMLIT_BROWSER_GATHER_USAGE_STATS=false
 
@@ -33,13 +35,7 @@ WORKDIR /app
 
 COPY --from=builder /opt/venv /opt/venv
 
-COPY --chown=10001:10001 \
-    src/citymind/__init__.py \
-    /app/src/citymind/__init__.py
-
-COPY --chown=10001:10001 \
-    src/citymind/dashboard/ \
-    /app/src/citymind/dashboard/
+COPY --chown=10001:10001 src/citymind/ /app/src/citymind/
 
 COPY --chown=10001:10001 \
     .streamlit/config.toml \

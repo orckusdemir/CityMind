@@ -1660,3 +1660,95 @@ Collected tests must not be represented as passed tests.
 
 This backup is a recovery snapshot, not an accepted
 security checkpoint.
+
+---
+
+## Package 01 Candidate Handover
+
+Date 2026-12-08. This entry supersedes the earlier WIP snapshot for current
+Package 01 status. The historical records above describe their respective
+checkpoints.
+
+The candidate is on `wip/204.15.2-authentication`, with HEAD at
+`e42ba51104b103c088f45ce0b59241aae7584f72`. The accepted 204.14
+checkpoint is `034119b5cd87b3ad7588d4e5e04e03d4c2f88fae`.
+
+### Execution evidence and disposition
+
+| Scope | Evidence |
+|---|---|
+| Package 01A API security | The owner ran 218 actual HTTP/ASGI tests. All passed in 5.40 seconds. |
+| Established offline regression | The owner ran `tests/unit tests/test_dashboard_auth.py` with warnings treated as errors. All 4,514 passed in 31.15 seconds. |
+| Repository-wide collection | 4,636 cases collected, including cases outside the established offline regression. |
+| Tested source identity | PASS, as verified by the owner for the tested source. |
+| Package 01B packaging and CI | 143 targeted offline tests passed. Compose configuration, workflow YAML, shell syntax and staged import validations passed. The staged imports used the local Python environment. |
+| Independent review | Claude Code returned `APPROVED_WITH_EXECUTION_GATES` based on static review and the execution evidence above. |
+
+- **ENG-002 closed.** The executed ASGI suite and independent review cover
+  authentication, authorization, validation, admission and persistence
+  isolation. Shared viewer and operator history reads and public offline
+  documentation retain the approved policies.
+- **API-VAL-01 closed.** The anomaly POST endpoint rejects UTC conversion
+  overflow before calling the detector. The executed regression verifies
+  HTTP 422 with `{"detail":"Request validation failed"}` and preserves the
+  investigation coordinator's rejection behavior.
+- **ENG-003 open.** Both image builds, the container smoke and both hosted
+  CI jobs still require execution evidence from the exact candidate commit.
+  Production readiness remains unverified.
+
+Review summary [CityMind Package 01 independent review](/workspaces/CityMind_Package_01_Claude_Review.md).
+
+### Post-review P2-1 correction
+
+The reviewed smoke script had SHA-256
+`b502f70c4be997820157ea831903b76b4199b5788318adad287730346b59073c`.
+The subsequent P2-1 correction adds `default_timeout=30` to the three
+`AppTest.from_file` calls for the workspace, disabled demo and enabled demo.
+Streamlit 1.68.0 supports this argument and applies it to runs without a
+per-call override. Reversing those three substitutions reproduces the reviewed
+script hash. The current [smoke script](../../scripts/smoke_containers.sh)
+has SHA-256 `6bc6f6c73878083db6743245fb3b92a826d6281ada1aff2d5e2b709cf8e0673c`.
+Bash syntax validation passed after the correction.
+
+### Deferred independent-review backlog
+
+| ID | Finding and follow-up |
+|---|---|
+| P3-1 | The HTTP regression exercises the lower UTC overflow boundary. Add the upper case `9999-12-31T23:59:59-14:00`, which also raises `OverflowError` during UTC conversion. |
+| P3-2 | A malformed local cache timestamp outside the UTC range can cause a sanitized HTTP 500 on `GET /anomalies` and an error on the dashboard Overview page. API callers cannot write the cache. Consider skipping those records on cache read. |
+| P3-3 | Standalone smoke can use stale images under the mutable `citymind-api:local` and `citymind-dashboard:local` tags. Build and smoke in one sequence and capture both image IDs. Digest linkage belongs to 204.26. |
+| P3-4 | The in-process packaged demo smoke covers blocked mode, activation, quota reservation and a synthetic run. Expiry and quota exhaustion are covered by the offline suite. The shipped dashboard server binds to `0.0.0.0`, while the demo gate requires loopback. Keep the CDX-01 claim scoped to execution of packaged demo code. |
+| P3-5 | Unpinned or partially pinned dependencies can resolve differently in CI. With `-W error`, a new upstream warning can fail a clean run. Dependency locking belongs to 204.26. |
+
+### Hosted CI verification
+
+The owner reported Docker daemon access in the owner terminal. Codespaces
+free space recovered from 1.4 GB to 6.2 GB after cache cleanup, and
+`pip check` passed. Local image builds were deliberately deferred to hosted
+CI to conserve disk space.
+
+The [CITYMIND CI workflow](../../.github/workflows/ci.yml) runs
+**Python Quality Gate** and **Container Build and Smoke**. Both jobs are
+configured for pushes to `main`, `enterprise-improvement` and
+`wip/**`, pull requests without a target-branch filter, and manual
+dispatch. A push of the candidate commit to
+`wip/204.15.2-authentication` matches `wip/**`. Repository Actions
+settings and protected-branch required checks still need owner confirmation.
+
+The owner controls the commit and push. Verify the commit against the final
+candidate manifest, capture both hosted job results and both built image
+IDs, and retain the smoke output for that same commit before closing
+ENG-003. Confirm both jobs are required checks before merging.
+
+### Accelerated six-package release roadmap
+
+The packages below group the existing enterprise stages in dependency order.
+
+| Package | Stages | Scope |
+|---|---|---|
+| 01 | 204.15–204.16 | API security, authorization and validation, followed by container packaging, CI and release integrity. Hosted execution gates remain open. |
+| 02 | 204.17–204.20 | Integrated offline agent execution, MCP and tool contracts, semantic retrieval and memory, and grounded evidence attribution. |
+| 03 | 204.21–204.22 | Reproducible AI evaluation, agent benchmarks and adversarial testing. |
+| 04 | 204.23–204.25 | Runtime budgets and recovery, persistence and provenance, and observability and correlation. |
+| 05 | 204.26–204.29 | Network, provider and supply-chain security, readiness and performance, architecture simplification, and governance and deployment boundaries. |
+| 06 | 204.30, 204.11, 204.12 | Independent enterprise re-audit, documentation and professional demo, then the owner-controlled v1.0.0 offline release. |

@@ -15,6 +15,7 @@ services:
 
       CITYMIND_API_INVESTIGATIONS_ENABLED: "false"
       CITYMIND_OBSERVABILITY_ENABLED: "false"
+      ANONYMIZED_TELEMETRY: "False"
 
       CITYMIND_DB_PATH: "/app/data/citymind_incidents.db"
       CITYMIND_CHROMA_PATH: "/app/data/chroma"
@@ -52,6 +53,7 @@ services:
 
     environment:
       CITYMIND_DASHBOARD_API_URL: "http://api:8000"
+      CITYMIND_DASHBOARD_AUTH_MODE: "local"
       CITYMIND_API_VIEWER_KEY: "${CITYMIND_API_VIEWER_KEY:?Viewer key required}"
 
     ports:

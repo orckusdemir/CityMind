@@ -11,7 +11,8 @@ ENV PATH="/opt/venv/bin:$PATH"
 
 COPY requirements.txt .
 
-RUN pip install --no-cache-dir -r requirements.txt
+RUN pip install --no-cache-dir -r requirements.txt \
+    && python -m pip check
 
 
 FROM python:3.12-slim AS runtime
@@ -20,7 +21,14 @@ ENV PATH="/opt/venv/bin:$PATH" \
     PYTHONPATH="/app/src" \
     PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
-    HOME="/home/citymind"
+    PYTHON_DOTENV_DISABLED=1 \
+    HOME="/home/citymind" \
+    CITYMIND_API_INVESTIGATIONS_ENABLED=false \
+    CITYMIND_OBSERVABILITY_ENABLED=false \
+    CITYMIND_CHROMA_PATH=/app/data/chroma \
+    ANONYMIZED_TELEMETRY=False \
+    HF_HUB_OFFLINE=1 \
+    HF_HUB_DISABLE_TELEMETRY=1
 
 RUN groupadd --gid 10001 citymind \
     && useradd --uid 10001 \
@@ -42,6 +50,6 @@ EXPOSE 8000
 
 HEALTHCHECK --interval=30s --timeout=5s \
     --start-period=30s --retries=3 \
-    CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3).close()"]
+    CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/ready', timeout=3).close()"]
 
 CMD ["python", "-m", "uvicorn", "citymind.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1"]
